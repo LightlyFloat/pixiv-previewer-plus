@@ -5,12 +5,12 @@
 // @name:zh-CN          Pixiv Previewer Plus
 // @name:zh-TW          Pixiv Previewer Plus
 // @namespace           https://github.com/LightlyFloat/pixiv-previewer-plus
-// @version             3.8.7+plus.20
-// @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数。
-// @description:en      Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus edition extends sorting to user and bookmark pages for illustrations/manga and novels, with separate settings for six page and content combinations. Favorite counts are also shown without sorting on thumbnails of search, following, discovery, user, new illustrations, bookmark pages and artwork recommendations.
-// @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示します。
-// @description:zh-TW   顯示預覽圖像（支持單幅圖像，多幅圖像，運動圖像）； 下載動畫（.zip）; 按收藏夾數對搜索頁進行排序（並顯示）。Plus 版本將收藏數排序擴展至使用者頁與收藏頁，涵蓋插畫漫畫與小說，六種頁面與內容組合各有獨立的排序設定；不排序時也在搜尋頁、關注頁、發現頁、使用者頁、大家的新作品頁、收藏頁與作品頁相關推薦的縮圖上顯示收藏數。
-// @description:ru      Отображение превью изображений (поддержка одиночных, множественных и анимированных изображений); Скачивание анимаций (.zip); Сортировка страницы поиска по количеству добавлений в закладки (с отображением количества). Plus: сортировка также на страницах пользователей и закладок для иллюстраций, манги и новелл, шесть независимых наборов настроек; число закладок без сортировки видно на миниатюрах поиска, подписок, обзора, пользователей, новых работ, закладок и рекомендаций.
+// @version             3.8.7+plus.25
+// @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数，并可在不排序时按收藏数隐藏当前页的低收藏作品。设置可导出为文件，并导入到其他浏览器。
+// @description:en     Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus extends sorting to user and bookmark pages (illustrations/manga, novels; six setting groups). Without sorting, shows favorite counts on thumbnails of search, following, discovery, user, new works, bookmark and recommendation pages, can hide works below a set count on this page. Settings export/import.
+// @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示し、ソートしない場合も現在のページのお気に入り数が少ない作品を非表示にできます。設定はファイルにエクスポートし、別のブラウザにインポートできます。
+// @description:zh-TW  顯示預覽圖像（支持單幅圖像，多幅圖像，運動圖像）； 下載動畫（.zip）; 按收藏夾數對搜索頁進行排序（並顯示）。Plus 版本將收藏數排序擴展至使用者頁與收藏頁，涵蓋插畫漫畫與小說，六種頁面與內容組合各有獨立的排序設定；不排序時也在搜尋頁、關注頁、發現頁、使用者頁、大家的新作品頁、收藏頁與作品頁相關推薦的縮圖上顯示收藏數，並可在不排序時按收藏數隱藏當前頁的低收藏作品。設定可匯出為檔案，並匯入到其他瀏覽器。
+// @description:ru     Отображение превью изображений (одиночных, множественных и анимированных); Скачивание анимаций (.zip); Сортировка страницы поиска по количеству добавлений в закладки. Plus: сортировка на страницах пользователей и закладок для иллюстраций, манги, новелл, шесть наборов настроек; без сортировки число закладок видно на миниатюрах поиска, подписок, обзора, пользователей, новых работ, закладок и рекомендаций, работы ниже порога на странице можно скрыть. Экспорт и импорт настроек.
 // @author              Ocrosoft, lfloat
 // @match               *://www.pixiv.net/*
 // @grant               unsafeWindow
@@ -33,10 +33,10 @@
  * 基线版本：3.8.7
  * 基线获取日期：2026-09-29
  * 基线来源：https://raw.githubusercontent.com/Ocrosoft/PixivPreviewer/master/pixiv%20previewer.user.js
- * 本文件修改日期：2026-10-07
+ * 本文件修改日期：2026-10-20
  * 发布渠道：Greasy Fork 未列出脚本，经发布仓库 https://github.com/LightlyFloat/pixiv-previewer-plus 以 webhook 同步
  *
- * 版本号 3.8.7+plus.20 中，前段标明所基于的上游版本，后段为本项目的迭代序号。
+ * 版本号 3.8.7+plus.25 中，前段标明所基于的上游版本，后段为本项目的迭代序号。
  * 相对上游 3.8.7 的功能改动如下，其余代码与上游一致：
  * - 界面内显示名称改为 Pixiv Previewer Plus，含设置面板标题与安装欢迎页标题
  * - 取回作品收藏数时补上 HTTP 状态码判定，对 429、5xx 与网络层失败退避重试，并发自适应下调，
@@ -61,6 +61,15 @@
  *   调查中被列为曾投放恶意脚本的域名，该地址改为 cdnjs.cloudflare.com 上的同版本文件
  * - 首次安装与升级提示中的反馈与详情链接改指本项目的发布仓库，不再指向上游的 Greasy Fork 页面；
  *   头部增加 @homepageURL 与 @supportURL
+ * - 排序加载提示内增加停止排序，排序完成后的排序方式按钮旁增加取消排序，两者把当前页面所属分组的
+ *   启用排序写为关闭并刷新页面；该分组关闭时在作品网格之前显示开始排序栏，
+ *   可就地修改统计页数、最低收藏数与标签、用户筛选后开启排序
+ * - 小说的三个排序分组增加隐藏指定标签与隐藏指定用户，语义同插画漫画，开始排序栏的小说页同步增加这四项
+ * - 收藏数筛选独立于排序：搜索页、用户页、收藏页的分组未启用排序且收藏数设定值大于 0 时，
+ *   仅隐藏当前页中收藏数低于设定值的作品，不补位、不翻页；插画漫画沿用收藏数徽章的逐件取数与缓存，
+ *   小说只请求当前页对应的列表接口
+ * - 设置面板增加导出设置与导入设置：导出已保存的设置为带格式标识与结构版本的 JSON 文件，
+ *   导入时先整体校验再统一写入，不合法的文件不改动任何设置；缓存不随之迁移
  *
  * 本文件依 GNU General Public License v3 授权，与上游保持相同的授权条款。
  * 授权全文见本项目仓库根目录的 LICENSE 文件，或 https://www.gnu.org/licenses/gpl-3.0.txt
@@ -781,7 +790,7 @@ Texts[Lang.zh_CN] = {
     setting_previewByKey: '使用按键控制预览图展示（Ctrl）',
     setting_previewByKeyHelp: '开启后鼠标移动到图片上不再展示预览图，按下Ctrl键才展示，同时“延迟显示预览”设置项不生效。',
     setting_maxPage: '每次排序时统计的最大页数',
-    setting_hideWork: '隐藏收藏数少于设定值的作品',
+    setting_hideWork: '隐藏收藏数少于设定值的作品。未启用排序时，仅隐藏当前页中符合条件的作品，被隐藏的位置不补位',
     setting_hideAiWork: '隐藏 AI 生成作品',
     setting_onlyAiWork: '只显示 AI 生成作品',
     setting_hideFav: '排序时隐藏已收藏的作品',
@@ -798,8 +807,19 @@ Texts[Lang.zh_CN] = {
     setting_save: '保存设置',
     setting_reset: '重置脚本',
     setting_resetHint: '这会删除所有设置，相当于重新安装脚本，确定要重置吗？',
+    setting_exportSettings: '导出设置',
+    setting_importSettings: '导入设置',
+    setting_importConfirm: '将用文件中的 %1 项设置覆盖当前设置，另有 %2 项无法识别，将被忽略。导入后页面会刷新，确定要导入吗？',
+    setting_importErrTooLarge: '文件超过 1 MB，不是有效的设置文件，未导入。',
+    setting_importErrNotJson: '文件内容不是有效的 JSON，未导入。',
+    setting_importErrNotSettingsFile: '该文件不是 Pixiv Previewer Plus 导出的设置文件，未导入。',
+    setting_importErrNewer: '该文件来自更新版本的脚本，请先升级脚本后再导入。',
+    setting_importErrSchema: '该文件的设置结构版本不受支持，未导入。',
+    setting_importErrValue: '设置项 %1 的取值无效，整个导入未执行。',
+    setting_importReadFailed: '读取文件失败，未导入。',
+    setting_exportFailed: '生成或下载设置文件失败。',
     setting_novelMaxPage: '小说排序时统计的最大页数',
-    setting_novelHideWork: '隐藏收藏数少于设定值的作品',
+    setting_novelHideWork: '隐藏收藏数少于设定值的作品。未启用排序时，仅隐藏当前页中符合条件的作品，被隐藏的位置不补位',
     setting_novelHideFav: '排序时隐藏已收藏的作品',
     setting_previewFullScreen: '全屏预览',
     setting_scrollLockWhenPreview: '预览时阻止页面滚动',
@@ -827,6 +847,15 @@ Texts[Lang.zh_CN] = {
     nsort_sorting: '正在按收藏量排序',
     nsort_hideFav: '排序时隐藏已收藏的作品',
     nsort_hideFollowed: '排序时隐藏已关注作者作品',
+    sort_stop: '停止排序',
+    sort_cancel: '取消排序',
+    sort_start: '开始排序',
+    sort_disableHint: '「%1」将不再自动排序，页面会刷新',
+    sort_enableHint: '保存以下设置并开启「%1」的自动排序，页面会刷新',
+    sort_barPageCount: '页数',
+    sort_barFavFilter: '最低❤️',
+    sort_barHideByTag: '隐藏标签',
+    sort_barHideByUser: '隐藏用户',
     text_sort: '排序'
 };
 // translate by google
@@ -851,7 +880,7 @@ Texts[Lang.en_US] = {
     setting_previewByKey: 'Use keys to control the preview image display (Ctrl)',
     setting_previewByKeyHelp: 'After enabling it, move the mouse to the picture and no longer display the preview image. Press the Ctrl key to display it, and the "Delayed Display Preview" setting item does not take effect.',
     setting_maxPage: 'Maximum number of pages counted per sort',
-    setting_hideWork: 'Hide works with bookmark count less than set value',
+    setting_hideWork: 'Hide works with bookmark count less than set value. When sorting is off, only matching works on the current page are hidden and the gaps are not filled',
     setting_hideAiWork: 'Hide AI works',
     setting_onlyAiWork: 'Show only AI-generated works',
     setting_hideFav: 'Hide favorites when sorting',
@@ -868,8 +897,19 @@ Texts[Lang.en_US] = {
     setting_save: 'Save',
     setting_reset: 'Reset',
     setting_resetHint: 'This will delete all settings and set it to default. Are you sure?',
+    setting_exportSettings: 'Export Settings',
+    setting_importSettings: 'Import Settings',
+    setting_importConfirm: 'This will overwrite %1 current settings with the values in the file, and %2 unrecognized items will be ignored. The page will reload after importing. Continue?',
+    setting_importErrTooLarge: 'The file is larger than 1 MB and is not a valid settings file. Nothing was imported.',
+    setting_importErrNotJson: 'The file is not valid JSON. Nothing was imported.',
+    setting_importErrNotSettingsFile: 'The file is not a settings file exported by Pixiv Previewer Plus. Nothing was imported.',
+    setting_importErrNewer: 'The file comes from a newer version of the script. Please update the script before importing.',
+    setting_importErrSchema: 'The settings structure version of the file is not supported. Nothing was imported.',
+    setting_importErrValue: 'The value of setting %1 is invalid. Nothing was imported.',
+    setting_importReadFailed: 'Failed to read the file. Nothing was imported.',
+    setting_exportFailed: 'Failed to generate or download the settings file.',
     setting_novelMaxPage: 'Maximum number of pages counted for novel sorting',
-    setting_novelHideWork: 'Hide works with bookmark count less than set value',
+    setting_novelHideWork: 'Hide works with bookmark count less than set value. When sorting is off, only matching works on the current page are hidden and the gaps are not filled',
     setting_novelHideFav: 'Hide favorites when sorting',
     setting_previewFullScreen: 'Full screen preview',
     setting_scrollLockWhenPreview: 'Prevent page scrolling during preview',
@@ -895,6 +935,15 @@ Texts[Lang.en_US] = {
     nsort_sorting: 'Sorting by bookmark cound',
     nsort_hideFav: 'Hide favorites when sorting',
     nsort_hideFollowed: 'Hide artworks of followed authors when sorting',
+    sort_stop: 'Stop sorting',
+    sort_cancel: 'Cancel sorting',
+    sort_start: 'Start sorting',
+    sort_disableHint: 'Auto sorting for "%1" will be turned off and the page will reload',
+    sort_enableHint: 'Save these settings and turn on auto sorting for "%1"; the page will reload',
+    sort_barPageCount: 'Pages',
+    sort_barFavFilter: 'Min ❤️',
+    sort_barHideByTag: 'Hide tags',
+    sort_barHideByUser: 'Hide users',
     text_sort: 'sort',
 };
 // RU: перевод от  vanja-san
@@ -920,7 +969,7 @@ Texts[Lang.ru_RU] = {
     setting_previewByKey: 'Использовать клавиши для управления отображением предпросмотра изображения (Ctrl)',
     setting_previewByKeyHelp: 'После включения, перемещение мыши к изображению больше не отображает предпросмотр изображения. Нажмите клавишу Ctrl, чтобы отобразить его, и параметр "Задержка отображения предпросмотра" не будет действовать.',
     setting_maxPage: 'Максимальное количество страниц, подсчитанных за сортировку',
-    setting_hideWork: 'Скрыть работы с количеством закладок меньше установленного значения',
+    setting_hideWork: 'Скрыть работы с количеством закладок меньше установленного значения. Если сортировка отключена, скрываются только подходящие работы на текущей странице, освободившиеся места не заполняются',
     setting_hideAiWork: 'Скрыть работы, созданные ИИ',
     setting_onlyAiWork: 'Показывать только работы, созданные ИИ',
     setting_hideFav: 'При сортировке, скрыть избранное',
@@ -937,8 +986,19 @@ Texts[Lang.ru_RU] = {
     setting_save: 'Сохранить',
     setting_reset: 'Сбросить',
     setting_resetHint: 'Это удалит все настройки и установит их по умолчанию. Продолжить?',
+    setting_exportSettings: 'Экспорт настроек',
+    setting_importSettings: 'Импорт настроек',
+    setting_importConfirm: 'Текущие настройки будут перезаписаны значениями из файла: %1 шт., ещё %2 неопознанных элементов будут пропущены. После импорта страница перезагрузится. Продолжить?',
+    setting_importErrTooLarge: 'Файл больше 1 МБ и не является допустимым файлом настроек. Ничего не импортировано.',
+    setting_importErrNotJson: 'Содержимое файла не является допустимым JSON. Ничего не импортировано.',
+    setting_importErrNotSettingsFile: 'Файл не является файлом настроек, экспортированным Pixiv Previewer Plus. Ничего не импортировано.',
+    setting_importErrNewer: 'Файл создан более новой версией скрипта. Сначала обновите скрипт, затем повторите импорт.',
+    setting_importErrSchema: 'Версия структуры настроек в файле не поддерживается. Ничего не импортировано.',
+    setting_importErrValue: 'Недопустимое значение настройки %1. Импорт не выполнен.',
+    setting_importReadFailed: 'Не удалось прочитать файл. Ничего не импортировано.',
+    setting_exportFailed: 'Не удалось создать или скачать файл настроек.',
     setting_novelMaxPage: 'Максимальное количество страниц, подсчитанных за сортировку романа',
-    setting_novelHideWork: 'Скрыть работы с количеством закладок меньше установленного значения',
+    setting_novelHideWork: 'Скрыть работы с количеством закладок меньше установленного значения. Если сортировка отключена, скрываются только подходящие работы на текущей странице, освободившиеся места не заполняются',
     setting_novelHideFav: 'При сортировке, скрыть избранное',
     setting_previewFullScreen: 'Предпросмотр в полноэкранном режиме',
     setting_scrollLockWhenPreview: 'Блокировать прокрутку страницы при предпросмотре',
@@ -963,6 +1023,15 @@ Texts[Lang.ru_RU] = {
     nsort_sorting: 'Сортировка по количеству закладок',
     nsort_hideFav: 'При сортировке, скрыть избранное',
     nsort_hideFollowed: 'При сортировке, скрыть работы художников на которых подписаны',
+    sort_stop: 'Остановить сортировку',
+    sort_cancel: 'Отменить сортировку',
+    sort_start: 'Начать сортировку',
+    sort_disableHint: 'Автосортировка «%1» будет отключена, страница перезагрузится',
+    sort_enableHint: 'Сохранить эти настройки и включить автосортировку «%1»; страница перезагрузится',
+    sort_barPageCount: 'Страниц',
+    sort_barFavFilter: 'Мин. ❤️',
+    sort_barHideByTag: 'Скрыть теги',
+    sort_barHideByUser: 'Скрыть пользователей',
     text_sort: 'Сортировать'
 };
 Texts[Lang.ja_JP] = {
@@ -987,7 +1056,7 @@ Texts[Lang.ja_JP] = {
     setting_previewByKey: 'キーでプレビュー画像の表示を制御する (Ctrl)',
     setting_previewByKeyHelp: 'これを有効にすると、画像にマウスを移動してもプレビュー画像が表示されなくなります。Ctrlキーを押すと表示され、 \"遅延表示プレビュー\" の設定項目は無効になります。',
     setting_maxPage: 'ソートするときに取得する最大ページ数',
-    setting_hideWork: '一定以下のブクマーク数の作品を非表示にする',
+    setting_hideWork: '一定以下のブクマーク数の作品を非表示にする。ソート無効時は現在のページの該当作品のみ非表示にし、空いた位置は詰めない',
     setting_hideAiWork: 'AIの作品を非表示にする',
     setting_onlyAiWork: 'AI生成作品のみ表示',
     setting_hideFav: 'ブックマーク数をソート時に非表示にする',
@@ -1004,8 +1073,19 @@ Texts[Lang.ja_JP] = {
     setting_save: 'Save',
     setting_reset: 'Reset',
     setting_resetHint: 'これにより、すべての設定が削除され、デフォルトに設定されます。よろしいですか？',
+    setting_exportSettings: '設定をエクスポート',
+    setting_importSettings: '設定をインポート',
+    setting_importConfirm: 'ファイルの内容で現在の設定 %1 件を上書きします。認識できない %2 件は無視されます。インポート後にページが再読み込みされます。続行しますか？',
+    setting_importErrTooLarge: 'ファイルが 1 MB を超えており、有効な設定ファイルではありません。インポートしませんでした。',
+    setting_importErrNotJson: 'ファイルの内容が有効な JSON ではありません。インポートしませんでした。',
+    setting_importErrNotSettingsFile: 'Pixiv Previewer Plus がエクスポートした設定ファイルではありません。インポートしませんでした。',
+    setting_importErrNewer: 'このファイルはより新しいバージョンのスクリプトで作成されています。スクリプトを更新してからインポートしてください。',
+    setting_importErrSchema: 'ファイルの設定構造のバージョンには対応していません。インポートしませんでした。',
+    setting_importErrValue: '設定項目 %1 の値が無効です。インポートは実行されませんでした。',
+    setting_importReadFailed: 'ファイルの読み込みに失敗しました。インポートしませんでした。',
+    setting_exportFailed: '設定ファイルの作成またはダウンロードに失敗しました。',
     setting_novelMaxPage: '小説のソートのページ数の最大値',
-    setting_novelHideWork: '設定値未満のブックマーク数の作品を非表示',
+    setting_novelHideWork: '設定値未満のブックマーク数の作品を非表示。ソート無効時は現在のページの該当作品のみ非表示にし、空いた位置は詰めない',
     setting_novelHideFav: 'ソート時にお気に入りを非表示',
     setting_previewFullScreen: '全画面プレビュー',
     setting_scrollLockWhenPreview: 'プレビュー時にページのスクロールをロックする',
@@ -1030,6 +1110,15 @@ Texts[Lang.ja_JP] = {
     nsort_sorting: 'ブックマーク数で並べ替え',
     nsort_hideFav: 'ソート時にお気に入りを非表示',
     nsort_hideFollowed: 'ソート時にフォロー済み作者の作品を非表示',
+    sort_stop: '並べ替えを停止',
+    sort_cancel: '並べ替えを解除',
+    sort_start: '並べ替えを開始',
+    sort_disableHint: '「%1」の自動並べ替えをオフにし、ページを再読み込みします',
+    sort_enableHint: '以下の設定を保存して「%1」の自動並べ替えをオンにし、ページを再読み込みします',
+    sort_barPageCount: 'ページ数',
+    sort_barFavFilter: '最小❤️',
+    sort_barHideByTag: 'タグを非表示',
+    sort_barHideByUser: 'ユーザーを非表示',
     text_sort: 'ソート'
 };
 
@@ -1063,6 +1152,8 @@ let g_settings;
 let g_maxXhr = 64;
 // 排序是否完成（如果排序时页面出现了非刷新切换，强制刷新）
 let g_sortComplete = true;
+// 小说收藏数独立筛选的停止函数，站内跳转时调用以还原被隐藏的卡片。无筛选运行时为 null。
+let g_novelFavFilterStop = null;
 
 // 页面相关的一些预定义，包括处理页面元素等
 let PageType = {
@@ -3055,7 +3146,7 @@ function gmcSaved() {
 function gmcClosed() {
     iLog.d('gmcClosed()');
 }
-// 六组排序设置的字段定义。插画漫画组 13 项，另含一项仅供迁移的隐藏字段；小说组 4 项。
+// 六组排序设置的字段定义。插画漫画组 13 项，另含一项仅供迁移的隐藏字段；小说组 8 项。
 // GM_config 的字段 id 为「内容类型 + 页面 + 语义后缀」，例如 illustMemberPageCount。
 // 运行期由 ConvertSettingsFromGMC 按当前页面选出一组，展开为上游沿用的扁平字段名，
 // g_settings.pageCount 等既有读取点因此无需改动。
@@ -3081,6 +3172,10 @@ const NOVEL_SORT_FIELDS = [
     ['PageCount', 'novelPageCount', 'text', 3, 'setting_novelMaxPage'],
     ['FavFilter', 'novelFavFilter', 'text', 0, 'setting_novelHideWork'],
     ['HideFavorite', 'novelHideFavorite', 'checkbox', false, 'setting_novelHideFav'],
+    ['HideByTag', 'novelHideByTag', 'checkbox', false, 'setting_hideByTag'],
+    ['HideByTagRegex', 'novelHideByTagRegex', 'text', '', 'setting_hideByTagPlaceholder'],
+    ['HideByUser', 'novelHideByUser', 'checkbox', false, 'setting_hideByUser'],
+    ['HideByUserList', 'novelHideByUserList', 'text', '', 'setting_hideByUserPlaceholder'],
 ];
 // 分组顺序即面板中的排列顺序。同一页面的插画漫画组与小说组相邻，在两列网格中并排为一行。
 const SORT_PROFILE_GROUPS = [
@@ -3197,6 +3292,16 @@ function gmcInit() {
                 ],
                 default: 'info',
             },
+            exportSettings: {
+                label: Texts[g_language].setting_exportSettings,
+                type: 'button',
+                click: () => { exportSettingsToFile(); },
+            },
+            importSettings: {
+                label: Texts[g_language].setting_importSettings,
+                type: 'button',
+                click: () => { importSettingsFromFile(); },
+            },
             clearSettings: {
                 label: Texts[g_language].setting_reset,
                 type: 'button',
@@ -3259,6 +3364,251 @@ function gmcInit() {
             },
         }, buildSortFields()),
     });
+}
+
+// 设置的导出与导入。设置文件为带信封的 JSON，settings 的键为 GM_config 字段 id。
+// 缓存与版本提示标记不属于设置，不导出。三个纯函数不读取全局状态与时钟，便于离线测试。
+const SETTINGS_EXPORT_FORMAT = 'pixiv-previewer-plus-settings';
+const SETTINGS_EXPORT_FORMAT_VERSION = 1;
+const SETTINGS_IMPORT_MIN_SCHEMA_VERSION = 2;
+const SETTINGS_IMPORT_MAX_LENGTH = 1024 * 1024;
+const SETTINGS_IMPORT_MAX_TEXT_LENGTH = 20000;
+function isPlainSettingsObject(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+// 由 GMC.fields 得到以字段 id 为键的信息表。按钮与结构版本号字段不参与导出和导入。
+function getSettingsFieldInfo(fields) {
+    let info = Object.create(null);
+    Object.keys(fields).forEach(function (id) {
+        let field = fields[id];
+        let settings = field.settings || {};
+        info[id] = {
+            type: settings.type,
+            options: Array.isArray(settings.options) ? settings.options.slice() : [],
+            isButton: settings.type === 'button' || field.save === false,
+            reserved: id === 'settingsSchemaVersion',
+        };
+    });
+    return info;
+}
+function buildSettingsExport(fieldInfo, getValue, meta) {
+    let settings = {};
+    Object.keys(fieldInfo).forEach(function (id) {
+        if (fieldInfo[id].isButton || fieldInfo[id].reserved) {
+            return;
+        }
+        settings[id] = getValue(id);
+        // 上游 3.7.35 之前的设置以 1 与 0 表示复选框，迁移时原样保存，从未在面板中保存过的用户会一直保留这种取值。
+        // 导入只接受布尔值，因此导出时规整，否则自己导出的文件会被拒绝。
+        if (fieldInfo[id].type === 'checkbox' && typeof settings[id] === 'number') {
+            settings[id] = settings[id] !== 0;
+        }
+    });
+    return {
+        format: SETTINGS_EXPORT_FORMAT,
+        formatVersion: SETTINGS_EXPORT_FORMAT_VERSION,
+        schemaVersion: meta.schemaVersion,
+        scriptVersion: meta.scriptVersion,
+        exportedAt: meta.exportedAt,
+        settings: settings,
+    };
+}
+// 校验全部通过后才返回 apply，写入因此是原子的。失败时 code 取 tooLarge、notJson、notSettingsFile、
+// newerFormat、newerSchema、schemaMismatch、badValue 之一，badValue 另带出错字段 field。
+function validateSettingsImport(text, fieldInfo, schemaVersion) {
+    if (typeof text !== 'string' || text.length > SETTINGS_IMPORT_MAX_LENGTH) {
+        return { ok: false, code: 'tooLarge' };
+    }
+    let data;
+    try {
+        data = JSON.parse(text);
+    } catch (e) {
+        return { ok: false, code: 'notJson' };
+    }
+    if (!isPlainSettingsObject(data)) {
+        return { ok: false, code: 'notJson' };
+    }
+    if (data.format !== SETTINGS_EXPORT_FORMAT) {
+        return { ok: false, code: 'notSettingsFile' };
+    }
+    if (!Number.isInteger(data.formatVersion) || data.formatVersion < 1) {
+        return { ok: false, code: 'notSettingsFile' };
+    }
+    if (data.formatVersion > SETTINGS_EXPORT_FORMAT_VERSION) {
+        return { ok: false, code: 'newerFormat' };
+    }
+    if (!isPlainSettingsObject(data.settings)) {
+        return { ok: false, code: 'notSettingsFile' };
+    }
+    if (!Number.isInteger(data.schemaVersion) || data.schemaVersion < SETTINGS_IMPORT_MIN_SCHEMA_VERSION) {
+        return { ok: false, code: 'schemaMismatch' };
+    }
+    if (data.schemaVersion > schemaVersion) {
+        return { ok: false, code: 'newerSchema' };
+    }
+
+    let apply = {};
+    let ignored = 0;
+    let ids = Object.keys(data.settings);
+    for (let i = 0; i < ids.length; i++) {
+        let id = ids[i];
+        let value = data.settings[id];
+        // 字段 id 只与信息表比对，文件中的键不作为属性名写入任何对象，__proto__ 一类键只会被忽略。
+        let info = Object.prototype.hasOwnProperty.call(fieldInfo, id) ? fieldInfo[id] : null;
+        if (!info || info.isButton || info.reserved) {
+            ignored++;
+            continue;
+        }
+        if (info.type === 'checkbox') {
+            if (typeof value !== 'boolean') {
+                return { ok: false, code: 'badValue', field: id };
+            }
+        } else if (info.type === 'select') {
+            if (typeof value !== 'string' || info.options.indexOf(value) < 0) {
+                return { ok: false, code: 'badValue', field: id };
+            }
+        } else if (info.type === 'text') {
+            if (typeof value === 'number' && isFinite(value)) {
+                value = String(value);
+            } else if (typeof value !== 'string' || value.length > SETTINGS_IMPORT_MAX_TEXT_LENGTH) {
+                return { ok: false, code: 'badValue', field: id };
+            }
+        } else if (info.type === 'hidden') {
+            if (typeof value !== 'string' || value.length > SETTINGS_IMPORT_MAX_TEXT_LENGTH) {
+                return { ok: false, code: 'badValue', field: id };
+            }
+        } else {
+            return { ok: false, code: 'badValue', field: id };
+        }
+        apply[id] = value;
+    }
+    return { ok: true, apply: apply, ignored: ignored };
+}
+function getSettingsFileTimestamp(date) {
+    let pad = function (n) { return n < 10 ? '0' + n : String(n); };
+    return date.getFullYear() + pad(date.getMonth() + 1) + pad(date.getDate()) + '-' +
+        pad(date.getHours()) + pad(date.getMinutes()) + pad(date.getSeconds());
+}
+// 脚本版本仅供诊断，导入时不参与校验。GM_info 不可用时记为 unknown。
+function getScriptVersionForExport() {
+    try {
+        if (typeof GM_info !== 'undefined' && GM_info && GM_info.script && GM_info.script.version) {
+            return String(GM_info.script.version);
+        }
+    } catch (e) { }
+    return 'unknown';
+}
+function exportSettingsToFile() {
+    try {
+        let now = new Date();
+        // 取字段已保存的值，不取面板中尚未保存的控件值。
+        let envelope = buildSettingsExport(getSettingsFieldInfo(GMC.fields), function (id) {
+            return GMC.get(id);
+        }, {
+            schemaVersion: SETTINGS_SCHEMA_VERSION,
+            scriptVersion: getScriptVersionForExport(),
+            exportedAt: now.toISOString(),
+        });
+        let blob = new Blob([JSON.stringify(envelope, null, 2)], { type: 'application/json' });
+        let url = URL.createObjectURL(blob);
+        let link = document.createElement('a');
+        link.href = url;
+        link.download = 'pixiv-previewer-plus-settings-' + getSettingsFileTimestamp(now) + '.json';
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    } catch (e) {
+        iLog.e('Export settings failed: ' + e);
+        alert(Texts[g_language].setting_exportFailed);
+    }
+}
+function getSettingsImportErrorText(result) {
+    let t = Texts[g_language];
+    switch (result.code) {
+        case 'tooLarge': return t.setting_importErrTooLarge;
+        case 'notJson': return t.setting_importErrNotJson;
+        case 'notSettingsFile': return t.setting_importErrNotSettingsFile;
+        case 'newerFormat':
+        case 'newerSchema': return t.setting_importErrNewer;
+        case 'schemaMismatch': return t.setting_importErrSchema;
+        case 'badValue': return t.setting_importErrValue.replace('%1', function () { return result.field; });
+    }
+    return t.setting_importReadFailed;
+}
+function readSettingsFileText(file) {
+    let viaReader = function () {
+        return new Promise(function (resolve, reject) {
+            let reader = new FileReader();
+            reader.onload = function () { resolve(reader.result); };
+            reader.onerror = function () { reject(reader.error); };
+            reader.readAsText(file);
+        });
+    };
+    if (typeof file.text === 'function') {
+        return file.text().catch(viaReader);
+    }
+    return viaReader();
+}
+function applySettingsImportFile(file) {
+    let t = Texts[g_language];
+    if (file.size > SETTINGS_IMPORT_MAX_LENGTH) {
+        alert(t.setting_importErrTooLarge);
+        return;
+    }
+    readSettingsFileText(file).then(function (text) {
+        let result = validateSettingsImport(text, getSettingsFieldInfo(GMC.fields), SETTINGS_SCHEMA_VERSION);
+        if (!result.ok) {
+            alert(getSettingsImportErrorText(result));
+            return;
+        }
+        let ids = Object.keys(result.apply);
+        let message = t.setting_importConfirm
+            .replace('%1', function () { return String(ids.length); })
+            .replace('%2', function () { return String(result.ignored); });
+        if (!confirm(message)) {
+            return;
+        }
+        // GM_config 的 write 读取全部控件的当前值，面板里文件之外的字段若有未保存的修改会被连带保存。
+        // 先把这些字段放回已保存的值，使导入等于已保存的设置加上文件中的项。
+        let fieldInfo = getSettingsFieldInfo(GMC.fields);
+        Object.keys(fieldInfo).forEach(function (id) {
+            if (!fieldInfo[id].isButton && !Object.prototype.hasOwnProperty.call(result.apply, id)) {
+                GMC.set(id, GMC.get(id));
+            }
+        });
+        // 保存由 gmcSaved 刷新页面。
+        ids.forEach(function (id) {
+            GMC.set(id, result.apply[id]);
+        });
+        GMC.save();
+    }, function (e) {
+        iLog.e('Read settings file failed: ' + e);
+        alert(t.setting_importReadFailed);
+    });
+}
+function importSettingsFromFile() {
+    // click() 须在按钮回调的同步调用栈内执行，否则浏览器会拒绝弹出文件选择框。
+    let input = document.createElement('input');
+    input.type = 'file';
+    input.accept = '.json,application/json';
+    input.style.display = 'none';
+    let cleanup = function () {
+        if (input.parentNode) {
+            input.parentNode.removeChild(input);
+        }
+    };
+    input.addEventListener('change', function () {
+        let file = input.files && input.files[0];
+        cleanup();
+        if (file) {
+            applySettingsImportFile(file);
+        }
+    });
+    input.addEventListener('cancel', cleanup);
+    document.body.appendChild(input);
+    input.click();
 }
 
 /* ---------------------------------------- 预览 ---------------------------------------- */
@@ -4437,6 +4787,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
     // 列表即将被隐藏，此后站内跳转须整页刷新。排序曾被推迟时 onDeferred 已把该标志置回 true。
     g_sortComplete = false;
     $(imageContainer).hide().before('<div id="pp-loading" style="width:100%;text-align:center;"><img src="' + g_loadingImage + '" /><p id="pp-progress" style="text-align: center;font-size: large;font-weight: bold;padding-top: 10px;color: var(--charcoal-text1);">0%</p></div>');
+    SortControls.attachStop('illust');
 
     // 放弃排序并恢复页面。用于列表已被隐藏之后才发生的失败，保证列表不会一直处于隐藏状态，
     // 也保证预览照常启用。
@@ -5168,6 +5519,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
                 sortDiv.append(bookmarkSortButton);
                 sortDiv.append(likeSortButton);
                 sortDiv.append(viewSortButton);
+                SortControls.appendCancel(sortDiv);
                 $(container).before(sortDiv);
             }
 
@@ -5474,6 +5826,26 @@ function PixivNS(callback) {
             }
             return 0;
         });
+        // 标签与用户筛选的语义同插画漫画：标签表达式对 tags 求值，用户列表以 | 分隔。
+        // 表达式与列表在遍历前处理一次，无效表达式记录警告并视为未启用。
+        let tagRegex = null;
+        if (g_settings.novelHideByTag && g_settings.novelHideByTagRegex && g_settings.novelHideByTagRegex.trim() !== '') {
+            try {
+                tagRegex = new RegExp(g_settings.novelHideByTagRegex);
+            } catch (err) {
+                iLog.w('Invalid novelHideByTagRegex: ' + g_settings.novelHideByTagRegex);
+            }
+        }
+        let hideUsers = null;
+        if (g_settings.novelHideByUser) {
+            hideUsers = String(g_settings.novelHideByUserList || '').split('|').map(function (s) {
+                return s.trim();
+            }).filter(function (s) {
+                return s !== '';
+            });
+        }
+        let tagFilteredCount = 0;
+        let userFilteredCount = 0;
         // 筛选
         let filteredList = [];
         $.each(list, function (i, e) {
@@ -5489,8 +5861,24 @@ function PixivNS(callback) {
             if (g_settings.novelHideFavorite && e.bookmarkData && !ignoreHideFavorite) {
                 return true;
             }
+            // 标签筛选，缺少 tags 时不命中
+            if (tagRegex && Array.isArray(e.tags) && tagRegex.test(e.tags)) {
+                tagFilteredCount++;
+                return true;
+            }
+            // 用户筛选，缺少 userId 时不命中
+            if (hideUsers && e.userId != null && hideUsers.indexOf(String(e.userId)) !== -1) {
+                userFilteredCount++;
+                return true;
+            }
             filteredList.push(e);
         });
+        if (g_settings.novelHideByTag) {
+            iLog.i(tagFilteredCount + ' novels were hide by tag.');
+        }
+        if (g_settings.novelHideByUser) {
+            iLog.i(userFilteredCount + ' novels were hide by user.');
+        }
         return filteredList;
     }
 
@@ -5516,6 +5904,7 @@ function PixivNS(callback) {
             ul.append(e);
         });
         hideLoading();
+        SortControls.showNovelCancel(ul);
     }
 
     function getKeyWord() {
@@ -5694,46 +6083,6 @@ function PixivNS(callback) {
     // 用户页小说子标签的网格为 30 个 li。设计文档中的 24 为推测值，以实测为准。
     const USER_NOVEL_PAGE_SIZE = 30;
 
-    // 当前地址的小说排序数据来源，不支持的地址返回 null。用户页只支持 /users/{id}/novels 本身，
-    // 带标签的子路径需要另一个接口取数，不在此处理。
-    function getNovelSortSource() {
-        let p = parseUserPagePath(location.href);
-        if (!p) {
-            return null;
-        }
-        if (g_pageType == PageType.BookMarkNovel) {
-            let params = new URLSearchParams(location.search);
-            return {
-                kind: 'bookmark',
-                userId: p.userId,
-                rest: params.get('rest') === 'hide' ? 'hide' : 'show',
-                order: params.get('order') || 'desc',
-                mode: params.get('mode') || 'all',
-                tag: p.segs.length > 2 ? decodeURIComponent(p.segs.slice(2).join('/')) : ''
-            };
-        }
-        if (g_pageType == PageType.MemberNovel && p.segs.length === 1) {
-            return { kind: 'user', userId: p.userId };
-        }
-        return null;
-    }
-
-    // 小说网格：含小说链接的 li 最多的 ul。不依赖 styled-components 生成的类名。
-    function findUserListNovelGrid() {
-        let best = null;
-        let bestCount = 0;
-        $('ul').each(function (i, ul) {
-            let count = $(ul).children('li').filter(function () {
-                return $(this).find('a[href*="/novel/show.php?id="]').length > 0;
-            }).length;
-            if (count > bestCount) {
-                best = ul;
-                bestCount = count;
-            }
-        });
-        return best ? $(best) : null;
-    }
-
     function ownText(el) {
         return $(el).contents().filter(function () { return this.nodeType === 3; }).text().trim();
     }
@@ -5898,12 +6247,14 @@ function PixivNS(callback) {
         return t;
     }
 
-    async function collectUserListNovels(source, currentPage) {
+    // pages 为要取的页数，缺省取设置的统计页数。收藏数独立筛选只取当前页，传 1。
+    async function collectUserListNovels(source, currentPage, pages) {
+        let pageCount = pages || g_settings.novelPageCount;
         let lang = (document.documentElement.lang || 'zh').split('-')[0];
         let collected = [];
         if (source.kind === 'bookmark') {
-            for (let k = 0; k < g_settings.novelPageCount; k++) {
-                updateProgress(Texts[g_language].sort_getWorks.replace('%1', k + 1).replace('%2', g_settings.novelPageCount));
+            for (let k = 0; k < pageCount; k++) {
+                updateProgress(Texts[g_language].sort_getWorks.replace('%1', k + 1).replace('%2', pageCount));
                 let offset = (currentPage - 1 + k) * USER_NOVEL_PAGE_SIZE;
                 let json = await fetchPixivListJson('/ajax/user/' + source.userId + '/novels/bookmarks?tag=' + encodeURIComponent(source.tag) +
                     '&offset=' + offset + '&limit=' + USER_NOVEL_PAGE_SIZE + '&rest=' + source.rest +
@@ -5919,7 +6270,7 @@ function PixivNS(callback) {
             let all = await fetchPixivListJson('/ajax/user/' + source.userId + '/profile/all?lang=' + lang);
             let ids = Object.keys(all.body.novels || {}).sort(function (a, b) { return Number(b) - Number(a); });
             let start = (currentPage - 1) * USER_NOVEL_PAGE_SIZE;
-            let pageIds = ids.slice(start, start + g_settings.novelPageCount * USER_NOVEL_PAGE_SIZE);
+            let pageIds = ids.slice(start, start + pageCount * USER_NOVEL_PAGE_SIZE);
             for (let i = 0; i < pageIds.length; i += USER_NOVEL_PAGE_SIZE) {
                 updateProgress(Texts[g_language].sort_getWorks.replace('%1', i / USER_NOVEL_PAGE_SIZE + 1).replace('%2', Math.ceil(pageIds.length / USER_NOVEL_PAGE_SIZE)));
                 let query = pageIds.slice(i, i + USER_NOVEL_PAGE_SIZE).map(function (id) { return 'ids%5B%5D=' + id; }).join('&');
@@ -5989,6 +6340,7 @@ function PixivNS(callback) {
         iLog.i('Novel sort source: ' + JSON.stringify(source) + ', page ' + currentPage + '.');
 
         ul.hide().before('<div id="pp-loading" style="width:100%;text-align:center;"><img src="' + g_loadingImage + '" /><p id="pp-progress" style="text-align: center;font-size: large;font-weight: bold;padding-top: 10px;color: var(--charcoal-text1);">0%</p></div>');
+        SortControls.attachStop('novel');
         let restore = function (reason) {
             iLog.e('Novel sort aborted: ' + reason);
             $('#pp-loading').remove();
@@ -6027,6 +6379,7 @@ function PixivNS(callback) {
             });
             $('#pp-loading').remove();
             ul.show();
+            SortControls.showNovelCancel(ul);
             let pager = $(findWorksGridCommon().pageSelector);
             if (pager.length > 0) {
                 changePageSelector(pager);
@@ -6035,6 +6388,117 @@ function PixivNS(callback) {
         }).catch(function (err) {
             restore('failed to collect novels: ' + err);
         });
+    }
+
+    /* ---------- 收藏数独立筛选（分组未启用排序） ----------
+     * 只请求当前页对应的列表接口：搜索页与收藏页各 1 次，用户页先取 id 再取条目共 2 次。列表条目含数值型 bookmarkCount，
+     * 按条目 id 与页面卡片中的作品链接对应，低于设定值的卡片隐藏，隐藏约定见 setFavHidden。
+     * 映射中找不到的卡片保持可见。校正每秒重算一次，以恢复被 pixiv 重绘清除的样式。 */
+
+    function novelFilterThreshold() {
+        if (!g_settings || g_settings.enableNovelSort) {
+            return 0;
+        }
+        let supported = g_pageType == PageType.NovelSearch ||
+            ((g_pageType == PageType.MemberNovel || g_pageType == PageType.BookMarkNovel) && getNovelSortSource() != null);
+        if (!supported) {
+            return 0;
+        }
+        let threshold = Number(g_settings.novelFavFilter);
+        return threshold > 0 ? threshold : 0;
+    }
+
+    // 与 findNovelSection、findUserListNovelGrid 的定位相同，但找不到时不记录错误，供轮询使用。
+    function findFilterGrid(isSearch) {
+        if (!isSearch) {
+            return findUserListNovelGrid();
+        }
+        let cols = $('[data-ga4-label="works_content"]').find('[class*="col-span"]');
+        if (cols.length > 0) {
+            return cols.first().parent();
+        }
+        let ul = $('section:first').find('ul:first');
+        return ul.length === 0 ? null : ul;
+    }
+
+    function filterOnly() {
+        if (novelFilterThreshold() <= 0) {
+            return;
+        }
+        let isSearch = g_pageType == PageType.NovelSearch;
+        let source = isSearch ? null : getNovelSortSource();
+        let keyWord = isSearch ? getKeyWord() : '';
+        if (isSearch && keyWord.length == 0) {
+            iLog.w('Novel bookmark count filter: key word not found, skipped.');
+            return;
+        }
+        // 同一页面只保留一个筛选，重复启动时先停掉上一个。
+        if (g_novelFavFilterStop) {
+            g_novelFavFilterStop();
+        }
+        let stopped = false;
+        let timer = null;
+        let counts = {};
+        g_novelFavFilterStop = function () {
+            stopped = true;
+            if (timer) {
+                clearInterval(timer);
+                timer = null;
+            }
+            clearFavHidden();
+        };
+
+        let reconcile = function () {
+            let threshold = novelFilterThreshold();
+            let grid = findFilterGrid(isSearch);
+            if (stopped || !grid || grid.length === 0) {
+                return;
+            }
+            // 只处理网格的直接子元素：用户页在网格之外还有其他小说链接。
+            grid.children().each(function () {
+                let m = ($(this).find('a[href*="/novel/show.php?id="]').first().attr('href') || '').match(/id=(\d+)/);
+                let count = m ? counts[m[1]] : undefined;
+                setFavHidden(this, threshold > 0 && count !== undefined && count < threshold);
+            });
+        };
+
+        let begin = function () {
+            let currentPage = getCurrentPage();
+            let load = isSearch ? getNovelByPage(keyWord, currentPage, currentPage + 1) : collectUserListNovels(source, currentPage, 1);
+            load.then(function (list) {
+                if (stopped) {
+                    return;
+                }
+                (list || []).forEach(function (n) {
+                    if (n && n.id != null && typeof n.bookmarkCount === 'number') {
+                        counts[String(n.id)] = n.bookmarkCount;
+                    }
+                });
+                iLog.i('Novel bookmark count filter: ' + Object.keys(counts).length + ' counts, hiding works with fewer than ' + novelFilterThreshold() + ' bookmarks.');
+                reconcile();
+                timer = setInterval(reconcile, 1000);
+            }).catch(function (err) {
+                iLog.w('Novel bookmark count filter: failed to load the list, no work is hidden: ' + err);
+            });
+        };
+
+        // 网格由 pixiv 异步渲染，与 mainUserList 一致，每 500 毫秒轮询，至多 10 秒。
+        let waited = 0;
+        timer = setInterval(function () {
+            let grid = findFilterGrid(isSearch);
+            if (grid && grid.find('a[href*="/novel/show.php?id="]').length > 0) {
+                clearInterval(timer);
+                timer = null;
+                begin();
+                return;
+            }
+            waited += 500;
+            if (waited >= 10000) {
+                clearInterval(timer);
+                timer = null;
+                iLog.w('No novel grid after 10s, bookmark count filter skipped.');
+            }
+        }, 500);
     }
 
     function main() {
@@ -6064,6 +6528,7 @@ function PixivNS(callback) {
         }
 
         showLoading();
+        SortControls.attachStop('novel');
         changePageSelector();
         listnerToKeyBoard();
         getNovelByPage(keyWord, currentPage, currentPage + g_settings.novelPageCount).then(function (novelList) {
@@ -6071,12 +6536,54 @@ function PixivNS(callback) {
         });
     }
 
-    main();
+    (callback && callback.filterOnly) ? filterOnly() : main();
 }
+/* ---------------------------------------- 收藏数独立筛选的隐藏约定 ---------------------------------------- */
+// 未启用排序时，按收藏数设定值隐藏当前页的卡片。插画漫画由下方 BookmarkCountBadge 驱动，小说由 PixivNS 的 filterOnly 驱动，
+// 两者共用这里的隐藏约定：不删除节点（节点由 pixiv 的 React 管理，脚本其余代码也按节点索引卡片），
+// 只对卡片根设置内联 display: none !important，并记录标记属性与原有的内联 display 值，取消隐藏时还原。
+// 2026-10-19 在插画漫画搜索页与用户页、小说搜索页实测，该内联样式经 5 秒与滚动后仍在，见任务研究记录。
+const FAV_HIDDEN_ATTR = 'data-pp-fav-hidden';
+const FAV_PREV_DISPLAY_ATTR = 'data-pp-fav-prev-display';
+// 隐藏状态是（作品，收藏数，设定值）的纯函数，调用方每次都按当前值重新计算再调用本函数，
+// 因此页面重绘清除了内联样式时，下一轮调用会补回。状态未变化时不写 DOM。
+function setFavHidden(el, hide) {
+    let marked = el.hasAttribute(FAV_HIDDEN_ATTR);
+    if (hide === marked) {
+        if (hide && el.style.getPropertyValue('display') !== 'none') {
+            el.style.setProperty('display', 'none', 'important');
+        }
+        return;
+    }
+    if (hide) {
+        el.setAttribute(FAV_PREV_DISPLAY_ATTR, el.style.getPropertyValue('display'));
+        el.setAttribute(FAV_HIDDEN_ATTR, '1');
+        el.style.setProperty('display', 'none', 'important');
+    } else {
+        let prev = el.getAttribute(FAV_PREV_DISPLAY_ATTR) || '';
+        el.removeAttribute(FAV_HIDDEN_ATTR);
+        el.removeAttribute(FAV_PREV_DISPLAY_ATTR);
+        if (prev) {
+            el.style.setProperty('display', prev);
+        } else {
+            el.style.removeProperty('display');
+        }
+    }
+}
+// 还原页面上全部被隐藏的卡片，站内跳转与停止时调用。
+function clearFavHidden() {
+    $('[' + FAV_HIDDEN_ATTR + ']').each(function () {
+        setFavHidden(this, false);
+    });
+}
+
 /* ---------------------------------------- 收藏数徽章 ---------------------------------------- */
 // 不依赖排序的收藏数徽章。以 processElementListCommon 打上的 illustId 与 pp-control 为锚点，
 // 逐件请求 /ajax/illust/{id} 取收藏数注入缩略图左下角，结果按有效期缓存在 localStorage。
 // 只在白名单页面启动。首页、排行榜、动态页为无限滚动且作品量大，按用户决定不适配。
+//
+// 本模块同时承担插画漫画的收藏数独立筛选：分组未启用排序且收藏数设定值大于 0 时，取到收藏数后把低于设定值的卡片隐藏。
+// 因此职责是「提供收藏数，并据此显示徽章或隐藏卡片」。「显示收藏数徽章」关闭时，筛选激活仍会取数，但不注入徽章。
 //
 // 与设计文档的差异：未把预览中的 ProcessAutoLoad 提取为共享观察器，以免改动已验证的预览逻辑。
 // 注入器自带轮询，预览开启时新卡片由预览的自动加载打上属性；预览关闭时由注入器自行调用
@@ -6103,6 +6610,10 @@ let BookmarkCountBadge = (function () {
     let ttlSeconds = 0;
     // 每次启动递增。站内跳转后丢弃上一个页面的在途结果，避免把旧页面的计数写到新页面。
     let runId = 0;
+    // 本次启动时徽章与筛选各自是否生效。二者任一为真即取数。
+    let badgeOn = false;
+    let filterOn = false;
+    let rootWarned = false;
 
     function whitelisted() {
         return [PageType.Search, PageType.BookMarkNew, PageType.Discovery, PageType.Member,
@@ -6157,7 +6668,100 @@ let BookmarkCountBadge = (function () {
             c.find('.ppBookmarkCount').filter(function () { return $(this).text().trim().length > 0; }).length > 0;
     }
 
+    // 当前页适用的收藏数设定值，不适用时返回 0。适用范围是有排序分组的三类页面（搜索页、用户页、收藏页），
+    // 且分组未启用排序。关注页、发现页等页面上读到的 favFilter 是搜索页组的值，不得套用。
+    function filterThreshold() {
+        if (!g_settings || g_settings.enableSort) {
+            return 0;
+        }
+        if ([PageType.Search, PageType.Member, PageType.BookMarkArtwork].indexOf(g_pageType) === -1) {
+            return 0;
+        }
+        if (getIllustSortSource(location.href) == null) {
+            return 0;
+        }
+        let threshold = Number(g_settings.favFilter);
+        return threshold > 0 ? threshold : 0;
+    }
+
+    // 卡片根取网格容器的直接子元素中包含该控制元素的一个，不依赖标签名与生成的类名。
+    // 2026-10-19 实测：搜索页为 div，用户页与收藏页为 li；取不到时回退到最近的 li，仍取不到则不隐藏。
+    function cardRootOf(control) {
+        let container = $(Pages[g_pageType].GetImageListContainer()).get(0);
+        if (container) {
+            let el = control;
+            while (el && el.parentNode !== container) {
+                el = el.parentNode;
+            }
+            if (el && el.nodeType === 1) {
+                return el;
+            }
+        }
+        let li = $(control).closest('li').get(0);
+        if (!li && !rootWarned) {
+            rootWarned = true;
+            iLog.w('Bookmark count filter: card root not found on page type ' + g_pageType + ', cards are left visible.');
+        }
+        return li || null;
+    }
+
+    // 排序路径重建的卡片自带收藏数，且已按设定值筛选过，本模块不再处理。
+    function isSortRebuilt(control) {
+        return $(control).find('.ppBookmarkCount').filter(function () { return $(this).text().trim().length > 0; }).length > 0;
+    }
+
+    // 重建的卡片可能落在筛选已隐藏的卡片根里，不取消隐藏则排序结果整体不可见。
+    function releaseSortRebuilt(control) {
+        let hidden = control.closest('[' + FAV_HIDDEN_ATTR + ']');
+        if (hidden) {
+            setFavHidden(hidden, false);
+        }
+    }
+
+    // 收藏数未知（尚未取得或取失败）的卡片保持可见，不当作 0。
+    function applyFilterToControl(control) {
+        let root = cardRootOf(control);
+        if (!root) {
+            return;
+        }
+        let threshold = filterThreshold();
+        let entry = cache[$(control).attr('illustId')];
+        let known = !!entry && typeof entry[0] === 'number';
+        setFavHidden(root, threshold > 0 && known && entry[0] < threshold);
+    }
+
+    function applyFilterById(id) {
+        if (!filterOn) {
+            return;
+        }
+        $('.pp-control[illustId="' + id + '"]').each(function () {
+            if (isSortRebuilt(this)) {
+                releaseSortRebuilt(this);
+            } else {
+                applyFilterToControl(this);
+            }
+        });
+    }
+
+    // 对页面上全部已渲染的卡片重新计算隐藏状态，用于恢复被重绘清除的样式。
+    function reconcileFilter() {
+        if (!filterOn) {
+            return;
+        }
+        $('.pp-control[illustId]').each(function () {
+            if (isSortRebuilt(this)) {
+                releaseSortRebuilt(this);
+            } else {
+                applyFilterToControl(this);
+            }
+        });
+    }
+
     function inject(control, count) {
+        // 仅做筛选而不显示徽章时，取到的收藏数只用于筛选。
+        if (!badgeOn) {
+            return;
+        }
         if (hasBadge(control)) {
             $(control).addClass('pp-bc-done');
             return;
@@ -6226,6 +6830,7 @@ let BookmarkCountBadge = (function () {
                 cacheDirty = true;
                 pending.delete(item.id);
                 injectAll(item.id, count);
+                applyFilterById(item.id);
             }).catch(function (err) {
                 if (reqRun !== runId) {
                     return;
@@ -6290,11 +6895,16 @@ let BookmarkCountBadge = (function () {
                 queue.push({ id: id, attempt: 1 });
             }
         });
+        // 徽章关闭时没有卡片会被标记完成，上面的循环每轮遍历全部卡片，一页至多 60 件，开销可忽略。
+        reconcileFilter();
         pump();
     }
 
     function stop() {
         runId++;
+        clearFavHidden();
+        badgeOn = false;
+        filterOn = false;
         if (timer) {
             clearInterval(timer);
             timer = null;
@@ -6309,8 +6919,16 @@ let BookmarkCountBadge = (function () {
 
     function start() {
         stop();
-        if (!g_settings || !g_settings.enableBookmarkCountBadge || !whitelisted()) {
+        if (!g_settings) {
             return;
+        }
+        badgeOn = !!g_settings.enableBookmarkCountBadge && whitelisted();
+        filterOn = filterThreshold() > 0;
+        if (!badgeOn && !filterOn) {
+            return;
+        }
+        if (filterOn) {
+            iLog.i('Bookmark count filter without sorting: hiding works with fewer than ' + filterThreshold() + ' bookmarks on the current page.');
         }
         ttlSeconds = g_settings.bookmarkCountCacheHours * 3600;
         concurrency = g_maxXhr > 0 ? g_maxXhr : 64;
@@ -6320,6 +6938,430 @@ let BookmarkCountBadge = (function () {
     }
 
     return { start: start, stop: stop };
+})();
+// 当前地址的小说排序数据来源，不支持的地址返回 null。用户页只支持 /users/{id}/novels 本身，
+// 带标签的子路径需要另一个接口取数，不在此处理。
+function getNovelSortSource() {
+    let p = parseUserPagePath(location.href);
+    if (!p) {
+        return null;
+    }
+    if (g_pageType == PageType.BookMarkNovel) {
+        let params = new URLSearchParams(location.search);
+        return {
+            kind: 'bookmark',
+            userId: p.userId,
+            rest: params.get('rest') === 'hide' ? 'hide' : 'show',
+            order: params.get('order') || 'desc',
+            mode: params.get('mode') || 'all',
+            tag: p.segs.length > 2 ? decodeURIComponent(p.segs.slice(2).join('/')) : ''
+        };
+    }
+    if (g_pageType == PageType.MemberNovel && p.segs.length === 1) {
+        return { kind: 'user', userId: p.userId };
+    }
+    return null;
+}
+
+// 小说网格：含小说链接的 li 最多的 ul。不依赖 styled-components 生成的类名。
+function findUserListNovelGrid() {
+    let best = null;
+    let bestCount = 0;
+    $('ul').each(function (i, ul) {
+        let count = $(ul).children('li').filter(function () {
+            return $(this).find('a[href*="/novel/show.php?id="]').length > 0;
+        }).length;
+        if (count > bestCount) {
+            best = ul;
+            bestCount = count;
+        }
+    });
+    return best ? $(best) : null;
+}
+
+/* ---------------------------------------- 页面内排序控件 ---------------------------------------- */
+// 停止排序、取消排序与开始排序共用一条写入路径：只改写当前页面所属分组的字段，经 GMC.save 写入后，
+// 由 gmcSaved 整页刷新，与设置面板保存后的行为一致。刷新会终止全部在途请求，排序流程本身因此不需要取消逻辑。
+// 分组字段 id 形如 illustMemberEnable，页面部分由 getSortProfilePage 决定，与 ConvertSettingsFromGMC 读取时一致。
+// page 缺省时取当前页面。控件传入创建时记下的页面，使控件残留到其他页面时也不会写错分组。
+function sortControlFieldId(content, suffix, page) {
+    return content + (page || getSortProfilePage(content)) + suffix;
+}
+// values 的键为字段后缀，例如 { Enable: false }。
+function saveSortGroupAndReload(content, values, page) {
+    Object.keys(values).forEach(function (suffix) {
+        GMC.set(sortControlFieldId(content, suffix, page), values[suffix]);
+    });
+    GMC.save();
+}
+// raw 为开始排序栏各控件的原始取值。返回 { ok: true, values } 或 { ok: false, field }，field 为第一个不合法的项。
+// 统计页数须为不小于 1 的整数，最低收藏数须为不小于 0 的整数。标签表达式不做正则校验，与设置面板一致，
+// 表达式无效时 filterAndSort 会记录警告并跳过标签筛选。
+function validateStartBarInput(content, raw) {
+    let isIntAtLeast = function (s, min) {
+        let t = String(s == null ? '' : s).trim();
+        return /^\d+$/.test(t) && parseInt(t, 10) >= min;
+    };
+    if (!isIntAtLeast(raw.pageCount, 1)) {
+        return { ok: false, field: 'pageCount' };
+    }
+    if (!isIntAtLeast(raw.favFilter, 0)) {
+        return { ok: false, field: 'favFilter' };
+    }
+    let values = {
+        Enable: true,
+        PageCount: String(parseInt(raw.pageCount, 10)),
+        FavFilter: String(parseInt(raw.favFilter, 10)),
+    };
+    values.HideByTag = !!raw.hideByTag;
+    values.HideByTagRegex = String(raw.hideByTagRegex || '');
+    values.HideByUser = !!raw.hideByUser;
+    values.HideByUserList = String(raw.hideByUserList || '');
+    return { ok: true, values: values };
+}
+// 停止排序出现在排序加载提示内，取消排序出现在排序方式按钮之后，小说页在列表之前单独放置；
+// 分组关闭「启用排序」时，在作品网格之前显示开始排序栏。每个控件在创建时记下所属分组，
+// 点击时按记下的分组写入，站内跳转时由 reset 移除，不跨页面生效。
+let SortControls = (function () {
+    // 三个按钮共用的样式。背景为固定色，不随主题变化，文字取白色，属 injected-ui-theme-colors 规范
+    // 所列有色底上的白字一类例外，白字对比度见各背景色的注释。
+    const BUTTON_STYLE = 'cursor: pointer; box-sizing: border-box; display: inline-flex; align-items: center; height: 40px; ' +
+        'padding: 0 24px; border: none; border-radius: 4px; font: inherit; font-weight: bold; color: #fff;';
+    // 对比度 5.06，与排序方式按钮的三种背景色均不同。
+    const STOP_COLOR = 'rgb(190, 70, 70)';
+    // 对比度 5.17。
+    const START_COLOR = 'rgb(0, 110, 200)';
+    // 输入框的文字与背景用 pixiv 主题变量，不依赖继承，随亮色与暗色主题切换。
+    const INPUT_STYLE = 'color: var(--charcoal-text1); background-color: var(--charcoal-surface1); border: 1px solid var(--charcoal-text3); ' +
+        'border-radius: 4px; height: 32px; padding: 0 8px; box-sizing: border-box;';
+    // 小说页的网格由 pixiv 异步渲染，等待的间隔与上限和 mainUserList 一致。
+    const POLL_MS = 500;
+    const WAIT_MAX_MS = 10000;
+    const GUARD_MS = 1000;
+    // 等待网格与守护开始排序栏共用的定时器，同一时刻只有一个。
+    let barTimer = null;
+
+    function stopBarTimer() {
+        if (barTimer) {
+            clearInterval(barTimer);
+            barTimer = null;
+        }
+    }
+
+    function removeStartBar() {
+        stopBarTimer();
+        $('#pp-start-sort-bar').remove();
+    }
+
+    // 分组在设置面板中的标题，例如「用户页 · 插画&漫画排序」。
+    function groupTitle(content, page) {
+        for (let i = 0; i < SORT_PROFILE_GROUPS.length; i++) {
+            if (SORT_PROFILE_GROUPS[i][0] === content && SORT_PROFILE_GROUPS[i][1] === page) {
+                return Texts[g_language][SORT_PROFILE_GROUPS[i][2]];
+            }
+        }
+        return content + page;
+    }
+
+    // 取文案并把其中的 %1 换成分组标题。以函数作替换值，避免标题中的美元符号被当作替换模式。
+    function hintText(key, content, page) {
+        let title = groupTitle(content, page);
+        return Texts[g_language][key].replace('%1', function () { return title; });
+    }
+
+    function makeButton(id, text, color, title) {
+        return $('<button type="button"></button>')
+            .attr('id', id)
+            .attr('title', title)
+            .attr('style', BUTTON_STYLE + ' background-color: ' + color + ';')
+            .text(text);
+    }
+
+    // 写入并刷新。立即禁用按钮以防重复保存，写入失败时恢复，使用户可以重试或改用设置面板。
+    function saveAndReload(button, content, values, page) {
+        button.prop('disabled', true);
+        try {
+            saveSortGroupAndReload(content, values, page);
+        } catch (e) {
+            iLog.e('Cannot save sort settings: ' + e);
+            button.prop('disabled', false);
+        }
+    }
+
+    // 与 PixivNS 内上游的 findNovelSection 逻辑相同。后者是 PixivNS 的内部函数，为不改动上游代码而在此另写一份。
+    // 这里用于轮询，找不到时返回 null 而不记录错误。
+    function findNovelSearchList() {
+        let worksContent = $('[data-ga4-label="works_content"]');
+        if (worksContent.length > 0) {
+            let cols = worksContent.find('[class*="col-span"]');
+            if (cols.length > 0) {
+                return cols.first().parent();
+            }
+        }
+        let ul = $('section:first').find('ul:first');
+        return ul.length === 0 ? null : ul;
+    }
+
+    // 当前页面所属的排序内容类型，页面不支持排序时返回 null。判定与排序入口一致：
+    // 插画漫画看 getIllustSortSource，小说为小说搜索页，或 getNovelSortSource 非空的用户页与收藏页。
+    function supportedContent() {
+        if (getIllustSortSource(location.href) != null) {
+            return 'illust';
+        }
+        if (g_pageType == PageType.NovelSearch) {
+            return 'novel';
+        }
+        if ((g_pageType == PageType.MemberNovel || g_pageType == PageType.BookMarkNovel) && getNovelSortSource() != null) {
+            return 'novel';
+        }
+        return null;
+    }
+
+    // 开始排序栏的插入位置：作品网格之前，即排序完成后排序方式按钮所在的位置。网格尚未出现时返回 null。
+    function findAnchor(content) {
+        if (content === 'illust') {
+            let container = Pages[g_pageType].GetImageListContainer();
+            return container ? $(container) : null;
+        }
+        if (g_pageType == PageType.NovelSearch) {
+            return findNovelSearchList();
+        }
+        let grid = findUserListNovelGrid();
+        return grid && grid.children('li').length > 0 ? grid : null;
+    }
+
+    // 浏览器默认的占位符颜色为灰色，在暗色背景上对比度不足 4.5。内联样式无法设置伪元素，所以单独注入一条规则，
+    // 改用 pixiv 的主题变量，与输入框文字一样随亮色与暗色主题切换。
+    function ensurePlaceholderStyle() {
+        const styleId = 'pp-start-sort-style';
+        if (document.getElementById(styleId)) {
+            return;
+        }
+        const style = document.createElement('style');
+        style.id = styleId;
+        style.textContent = '#pp-start-sort-bar input::placeholder { color: var(--charcoal-text2); opacity: 1; }';
+        document.head.appendChild(style);
+    }
+
+    // 以 jQuery 逐个创建元素，取值一律经 val、prop、text、attr 写入，不拼接 HTML 字符串，
+    // 因为标签与用户 ID 来自用户输入，拼接会带来注入风险。各项的初始值与设置面板一致。
+    function buildStartBar(content, page) {
+        ensurePlaceholderStyle();
+        let T = Texts[g_language];
+        let novel = content === 'novel';
+        let profile = readSortProfile(content, page);
+        // 类名照抄 #sortTypeButtons，使两者在网格之前占据同样的位置与宽度。
+        let bar = $('<div></div>')
+            .attr('id', 'pp-start-sort-bar')
+            .attr('class', 'mx-auto [width:calc(var(--columns)*80px+(var(--columns)-1)*24px)] box-border')
+            .attr('style', 'display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 10px; color: var(--charcoal-text1);');
+        let labeled = function (title, text, input, inputFirst) {
+            let label = $('<label style="display: inline-flex; align-items: center; gap: 6px;"></label>').attr('title', title);
+            let span = $('<span></span>').text(text);
+            return inputFirst ? label.append(input, span) : label.append(span, input);
+        };
+        let numberInput = function (id, min, width, value) {
+            return $('<input type="number" step="1" required>')
+                .attr('id', id)
+                .attr('min', min)
+                .attr('style', INPUT_STYLE + ' width: ' + width + 'px;')
+                .val(value);
+        };
+        // 两个文本框没有可见标签，以对应开关的面板标签作为无障碍名称。
+        let textInput = function (id, label, placeholder, value) {
+            return $('<input type="text">')
+                .attr('id', id)
+                .attr('aria-label', label)
+                .attr('placeholder', placeholder)
+                .attr('style', INPUT_STYLE + ' width: 220px; max-width: 100%;')
+                .val(value);
+        };
+        let checkbox = function (id, checked) {
+            return $('<input type="checkbox">').attr('id', id).prop('checked', !!checked);
+        };
+
+        let startButton = makeButton('pp-start-sort', T.sort_start, START_COLOR, hintText('sort_enableHint', content, page));
+        let pageCount = numberInput('pp-start-pageCount', 1, 72, profile[novel ? 'novelPageCount' : 'pageCount']);
+        let favFilter = numberInput('pp-start-favFilter', 0, 88, profile[novel ? 'novelFavFilter' : 'favFilter']);
+        bar.append(startButton);
+        bar.append(labeled(T[novel ? 'setting_novelMaxPage' : 'setting_maxPage'], T.sort_barPageCount, pageCount));
+        bar.append(labeled(T[novel ? 'setting_novelHideWork' : 'setting_hideWork'], T.sort_barFavFilter, favFilter));
+        // 标签与用户筛选的设置键随内容类型不同：插画漫画为 hideByTag，小说为 novelHideByTag。
+        let key = function (name) {
+            return novel ? 'novel' + name : name.charAt(0).toLowerCase() + name.slice(1);
+        };
+        let hideByTag = checkbox('pp-start-hideByTag', profile[key('HideByTag')]);
+        let hideByTagRegex = textInput('pp-start-hideByTagRegex', T.setting_hideByTag, T.setting_hideByTagPlaceholder, profile[key('HideByTagRegex')]);
+        let hideByUser = checkbox('pp-start-hideByUser', profile[key('HideByUser')]);
+        let hideByUserList = textInput('pp-start-hideByUserList', T.setting_hideByUser, T.setting_hideByUserPlaceholder, profile[key('HideByUserList')]);
+        bar.append(labeled(T.setting_hideByTag, T.sort_barHideByTag, hideByTag, true), hideByTagRegex);
+        bar.append(labeled(T.setting_hideByUser, T.sort_barHideByUser, hideByUser, true), hideByUserList);
+
+        startButton.click(function () {
+            // 数字输入框的 value 保留输入的原样，例如 5.0 与 1e2 浏览器都视为合法整数，而校验只认纯数字。
+            // 改取 valueAsNumber 再转为字符串，使两者的判定一致，不会出现浏览器无提示而点击无反应的情形。
+            let numberText = function (input) {
+                let n = input.prop('valueAsNumber');
+                return Number.isFinite(n) ? String(n) : '';
+            };
+            let result = validateStartBarInput(content, {
+                pageCount: numberText(pageCount),
+                favFilter: numberText(favFilter),
+                hideByTag: hideByTag && hideByTag.prop('checked'),
+                hideByTagRegex: hideByTagRegex && hideByTagRegex.val(),
+                hideByUser: hideByUser && hideByUser.prop('checked'),
+                hideByUserList: hideByUserList && hideByUserList.val(),
+            });
+            if (!result.ok) {
+                // 数字输入框的 HTML 约束与校验规则一致，由浏览器以自身语言显示不合法的原因，不保存也不刷新。
+                (result.field === 'pageCount' ? pageCount : favFilter).get(0).reportValidity();
+                return;
+            }
+            saveAndReload(startButton, content, result.values, page);
+        });
+        return bar;
+    }
+
+    // 守护开始排序栏：pixiv 重新渲染时可能把栏移除。地址已变化则停止；栏被移除而网格仍在，则重新插入；
+    // 网格也不在文档中，说明列表被重新渲染，停止守护。
+    function guardStartBar(bar, anchor, url) {
+        stopBarTimer();
+        barTimer = setInterval(function () {
+            try {
+                if (location.href !== url) {
+                    stopBarTimer();
+                    return;
+                }
+                if (document.documentElement.contains(bar.get(0))) {
+                    return;
+                }
+                if (!document.documentElement.contains(anchor.get(0))) {
+                    iLog.i('Start sort bar: works list was re-rendered, stop guarding.');
+                    stopBarTimer();
+                    return;
+                }
+                anchor.before(bar);
+            } catch (e) {
+                // 定时器回调里的异常不经过对外接口的保护，在此收口并停止，避免每秒重复抛出。
+                stopBarTimer();
+                iLog.e('Start sort bar guard failed: ' + (e && e.stack || e));
+            }
+        }, GUARD_MS);
+    }
+
+    // 排序加载提示插入之后调用。本次排序已开始，开始排序栏随即移除，再在加载提示内追加停止按钮与说明。
+    // 加载提示没有插入成功时不追加。
+    function attachStop(content) {
+        removeStartBar();
+        let loading = $('#pp-loading');
+        if (loading.length === 0) {
+            return;
+        }
+        $('#pp-stop-sort-box').remove();
+        let page = getSortProfilePage(content);
+        let hint = hintText('sort_disableHint', content, page);
+        let button = makeButton('pp-stop-sort', Texts[g_language].sort_stop, STOP_COLOR, hint);
+        button.click(function () {
+            saveAndReload(button, content, { Enable: false }, page);
+        });
+        let note = $('<p id="pp-stop-sort-hint" style="font-size: 12px; margin-top: 6px; color: var(--charcoal-text2);"></p>').text(hint);
+        loading.append($('<div id="pp-stop-sort-box" style="margin-top: 12px;"></div>').append(button, note));
+    }
+
+    // 插画漫画的排序方式按钮创建之后调用，在其右侧追加取消排序。
+    function appendCancel(sortDiv) {
+        let page = getSortProfilePage('illust');
+        let button = makeButton('pp-cancel-sort', Texts[g_language].sort_cancel, STOP_COLOR, hintText('sort_disableHint', 'illust', page))
+            .css('margin-left', '10px');
+        button.click(function () {
+            saveAndReload(button, 'illust', { Enable: false }, page);
+        });
+        $(sortDiv).append(button);
+    }
+
+    // 小说重建完成之后调用。小说页没有排序方式按钮，在列表之前单独放置取消排序。
+    function showNovelCancel(ul) {
+        $('#pp-novel-sort-actions').remove();
+        let page = getSortProfilePage('novel');
+        let button = makeButton('pp-cancel-sort', Texts[g_language].sort_cancel, STOP_COLOR, hintText('sort_disableHint', 'novel', page));
+        button.click(function () {
+            saveAndReload(button, 'novel', { Enable: false }, page);
+        });
+        $(ul).before($('<div id="pp-novel-sort-actions" style="display: flex; margin-bottom: 10px;"></div>').append(button));
+    }
+
+    // Load 确认页面就绪后调用。页面支持排序而所属分组关闭了「启用排序」时，在作品网格之前显示开始排序栏。
+    function start() {
+        removeStartBar();
+        let content = supportedContent();
+        if (content == null) {
+            return;
+        }
+        let enabled = content === 'novel' ? g_settings.enableNovelSort : g_settings.enableSort;
+        // 分组已开启则由排序流程接管。已有加载提示，说明工具栏的手动排序先于页面就绪而开始，同样不显示。
+        if (enabled || $('#pp-loading').length > 0) {
+            return;
+        }
+        let page = getSortProfilePage(content);
+        let url = location.href;
+        let bar = buildStartBar(content, page);
+        let place = function (giveUp) {
+            try {
+                if (location.href !== url) {
+                    stopBarTimer();
+                    return;
+                }
+                let anchor = findAnchor(content);
+                if (anchor != null) {
+                    anchor.before(bar);
+                }
+                // 网格缺失，或取到的网格已脱离文档而使 before 没有插入时，等下一轮重新取网格。
+                if (document.documentElement.contains(bar.get(0))) {
+                    guardStartBar(bar, anchor, url);
+                } else if (giveUp) {
+                    stopBarTimer();
+                    iLog.w('Start sort bar: works list not found after 10s, skipped.');
+                }
+            } catch (e) {
+                // 轮询回调里的异常不经过对外接口的保护，在此收口并停止轮询，避免每 500 毫秒重复抛出。
+                stopBarTimer();
+                iLog.e('Start sort bar failed: ' + (e && e.stack || e));
+            }
+        };
+        let waited = 0;
+        barTimer = setInterval(function () {
+            waited += POLL_MS;
+            place(waited >= WAIT_MAX_MS);
+        }, POLL_MS);
+        place(false);
+    }
+
+    // 站内跳转时调用，移除本模块创建的全部控件。#sortTypeButtons 与 #pp-loading 属上游，不在此移除。
+    function reset() {
+        removeStartBar();
+        $('#pp-stop-sort-box').remove();
+        $('#pp-novel-sort-actions').remove();
+        $('#pp-cancel-sort').remove();
+    }
+
+    // 控件只是排序流程的附属，自身出错不得拖垮排序、预览与站内跳转的处理，异常只记录日志。
+    function guarded(name, fn) {
+        return function () {
+            try {
+                return fn.apply(this, arguments);
+            } catch (e) {
+                iLog.e('Sort control ' + name + ' failed: ' + (e && e.stack || e));
+            }
+        };
+    }
+
+    return {
+        attachStop: guarded('attachStop', attachStop),
+        appendCancel: guarded('appendCancel', appendCancel),
+        showNovelCancel: guarded('showNovelCancel', showNovelCancel),
+        start: guarded('start', start),
+        reset: guarded('reset', reset),
+    };
 })();
 /* ---------------------------------------- 设置 ---------------------------------------- */
 function SetLocalStorage(name, value) {
@@ -6771,6 +7813,7 @@ function Load() {
         SetTargetBlank(returnMap);
         runPixivPreview();
         BookmarkCountBadge.start();
+        SortControls.start();
     }, 500);
     function runPixivPreview(eventFromButton = false) {
         try {
@@ -6806,6 +7849,9 @@ function Load() {
             } else if (g_pageType == PageType.NovelSearch || g_pageType == PageType.MemberNovel || g_pageType == PageType.BookMarkNovel) {
                 if (g_settings.enableNovelSort || eventFromButton) {
                     PixivNS();
+                } else if (g_settings.novelFavFilter > 0) {
+                    // 未启用排序时，仅按收藏数隐藏当前页的作品，由 PixivNS 内的 filterOnly 判定页面是否适用。
+                    PixivNS({ filterOnly: true });
                 }
             } else if (g_settings.enablePreview) {
                 PixivPreview();
@@ -6834,6 +7880,8 @@ function StartLoad() {
             clearInterval(itv);
             clearInterval(autoLoadInterval);
             BookmarkCountBadge.stop();
+            SortControls.reset();
+            if (g_novelFavFilterStop) { g_novelFavFilterStop(); g_novelFavFilterStop = null; }
             autoLoadInterval = null;
             g_pageType = -1;
             loadInterval = setInterval(Load, 300);
