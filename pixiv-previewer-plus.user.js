@@ -5,7 +5,7 @@
 // @name:zh-CN          Pixiv Previewer Plus
 // @name:zh-TW          Pixiv Previewer Plus
 // @namespace           https://github.com/LightlyFloat/pixiv-previewer-plus
-// @version             3.8.7+plus.25
+// @version             3.8.7+plus.36
 // @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数，并可在不排序时按收藏数隐藏当前页的低收藏作品。设置可导出为文件，并导入到其他浏览器。
 // @description:en     Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus extends sorting to user and bookmark pages (illustrations/manga, novels; six setting groups). Without sorting, shows favorite counts on thumbnails of search, following, discovery, user, new works, bookmark and recommendation pages, can hide works below a set count on this page. Settings export/import.
 // @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示し、ソートしない場合も現在のページのお気に入り数が少ない作品を非表示にできます。設定はファイルにエクスポートし、別のブラウザにインポートできます。
@@ -33,10 +33,10 @@
  * 基线版本：3.8.7
  * 基线获取日期：2026-09-29
  * 基线来源：https://raw.githubusercontent.com/Ocrosoft/PixivPreviewer/master/pixiv%20previewer.user.js
- * 本文件修改日期：2026-10-20
+ * 本文件修改日期：2026-12-20
  * 发布渠道：Greasy Fork 未列出脚本，经发布仓库 https://github.com/LightlyFloat/pixiv-previewer-plus 以 webhook 同步
  *
- * 版本号 3.8.7+plus.25 中，前段标明所基于的上游版本，后段为本项目的迭代序号。
+ * 版本号 3.8.7+plus.36 中，前段标明所基于的上游版本，后段为本项目的迭代序号。
  * 相对上游 3.8.7 的功能改动如下，其余代码与上游一致：
  * - 界面内显示名称改为 Pixiv Previewer Plus，含设置面板标题与安装欢迎页标题
  * - 取回作品收藏数时补上 HTTP 状态码判定，对 429、5xx 与网络层失败退避重试，并发自适应下调，
@@ -70,6 +70,9 @@
  *   小说只请求当前页对应的列表接口
  * - 设置面板增加导出设置与导入设置：导出已保存的设置为带格式标识与结构版本的 JSON 文件，
  *   导入时先整体校验再统一写入，不合法的文件不改动任何设置；缓存不随之迁移
+ * - 小说排序卡片限制简介和标签高度，修正链接、阅读时长、跨列溢出与筛空后加载不结束的问题
+ * - 多页排序对挂起请求设置超时并有限重试，异常时恢复列表，避免重复启动
+ * - 页数旁估算作品数量，收藏数上下限、标签、用户和 AI 条件按分组应用或取消，显示命中数和去重合计
  *
  * 本文件依 GNU General Public License v3 授权，与上游保持相同的授权条款。
  * 授权全文见本项目仓库根目录的 LICENSE 文件，或 https://www.gnu.org/licenses/gpl-3.0.txt
@@ -790,14 +793,16 @@ Texts[Lang.zh_CN] = {
     setting_previewByKey: '使用按键控制预览图展示（Ctrl）',
     setting_previewByKeyHelp: '开启后鼠标移动到图片上不再展示预览图，按下Ctrl键才展示，同时“延迟显示预览”设置项不生效。',
     setting_maxPage: '每次排序时统计的最大页数',
+    setting_rangeError: '收藏数须为非负整数，启用上限时须大于下限。',
+    setting_favMax: '收藏数上限，保留少于该值的作品，0 表示不限',
     setting_hideWork: '隐藏收藏数少于设定值的作品。未启用排序时，仅隐藏当前页中符合条件的作品，被隐藏的位置不补位',
     setting_hideAiWork: '隐藏 AI 生成作品',
     setting_onlyAiWork: '只显示 AI 生成作品',
     setting_hideFav: '排序时隐藏已收藏的作品',
     setting_hideFollowed: '排序时隐藏已关注画师作品',
-    setting_hideByTag: '排序时隐藏指定标签的作品',
+    setting_hideByTag: '隐藏指定标签的作品',
     setting_hideByTagPlaceholder: '输入标签名，如 "tag1|tag2"，支持正则',
-    setting_hideByUser: '排序时隐藏指定用户的作品',
+    setting_hideByUser: '隐藏指定用户的作品',
     setting_hideByUserPlaceholder: '输入用户ID，如 "12345|67890"',
     setting_clearFollowingCache: '清除缓存',
     setting_clearFollowingCacheHelp: '关注画师信息会在本地保存一天，如果希望立即更新，请点击清除缓存',
@@ -880,6 +885,8 @@ Texts[Lang.en_US] = {
     setting_previewByKey: 'Use keys to control the preview image display (Ctrl)',
     setting_previewByKeyHelp: 'After enabling it, move the mouse to the picture and no longer display the preview image. Press the Ctrl key to display it, and the "Delayed Display Preview" setting item does not take effect.',
     setting_maxPage: 'Maximum number of pages counted per sort',
+    setting_rangeError: 'Enter whole numbers from 0. A nonzero maximum must exceed the minimum.',
+    setting_favMax: 'Keep works with fewer bookmarks than this value (0 for no limit)',
     setting_hideWork: 'Hide works with bookmark count less than set value. When sorting is off, only matching works on the current page are hidden and the gaps are not filled',
     setting_hideAiWork: 'Hide AI works',
     setting_onlyAiWork: 'Show only AI-generated works',
@@ -969,14 +976,16 @@ Texts[Lang.ru_RU] = {
     setting_previewByKey: 'Использовать клавиши для управления отображением предпросмотра изображения (Ctrl)',
     setting_previewByKeyHelp: 'После включения, перемещение мыши к изображению больше не отображает предпросмотр изображения. Нажмите клавишу Ctrl, чтобы отобразить его, и параметр "Задержка отображения предпросмотра" не будет действовать.',
     setting_maxPage: 'Максимальное количество страниц, подсчитанных за сортировку',
+    setting_rangeError: 'Укажите неотрицательные целые числа. Верхняя граница должна превышать нижнюю.',
+    setting_favMax: 'Число закладок меньше заданного значения, 0 — без ограничения',
     setting_hideWork: 'Скрыть работы с количеством закладок меньше установленного значения. Если сортировка отключена, скрываются только подходящие работы на текущей странице, освободившиеся места не заполняются',
     setting_hideAiWork: 'Скрыть работы, созданные ИИ',
     setting_onlyAiWork: 'Показывать только работы, созданные ИИ',
     setting_hideFav: 'При сортировке, скрыть избранное',
     setting_hideFollowed: 'При сортировке, скрыть работы художников на которых подписаны',
-    setting_hideByTag: 'При сортировке, скрыть работы с указанным тегом',
+    setting_hideByTag: 'Скрыть работы с указанным тегом',
     setting_hideByTagPlaceholder: 'Введите имя тега, например "tag1|tag2", поддерживается регулярное выражение',
-    setting_hideByUser: 'При сортировке, скрыть работы от указанного пользователя',
+    setting_hideByUser: 'Скрыть работы от указанного пользователя',
     setting_hideByUserPlaceholder: 'Введите ID пользователя, например "12345|67890"',
     setting_clearFollowingCache: 'Очистить кэш',
     setting_clearFollowingCacheHelp: 'Следующая информация о художниках будет сохранена локально в течение одного дня, если вы хотите обновить её немедленно, нажмите на эту кнопку, чтобы очистить кэш',
@@ -1056,14 +1065,16 @@ Texts[Lang.ja_JP] = {
     setting_previewByKey: 'キーでプレビュー画像の表示を制御する (Ctrl)',
     setting_previewByKeyHelp: 'これを有効にすると、画像にマウスを移動してもプレビュー画像が表示されなくなります。Ctrlキーを押すと表示され、 \"遅延表示プレビュー\" の設定項目は無効になります。',
     setting_maxPage: 'ソートするときに取得する最大ページ数',
+    setting_rangeError: '0 以上の整数を入力し、上限は下限を超える値にしてください。',
+    setting_favMax: 'ブックマーク数がこの値未満の作品を表示。0 は上限なし',
     setting_hideWork: '一定以下のブクマーク数の作品を非表示にする。ソート無効時は現在のページの該当作品のみ非表示にし、空いた位置は詰めない',
     setting_hideAiWork: 'AIの作品を非表示にする',
     setting_onlyAiWork: 'AI生成作品のみ表示',
     setting_hideFav: 'ブックマーク数をソート時に非表示にする',
     setting_hideFollowed: 'ソート時にフォローしているアーティストの作品を非表示',
-    setting_hideByTag: 'ソート時に指定したタグの作品を非表示',
+    setting_hideByTag: '指定したタグの作品を非表示',
     setting_hideByTagPlaceholder: 'タグ名を入力してください（例："tag1|tag2"、正規表現対応）',
-    setting_hideByUser: 'ソート時に指定したユーザーの作品を非表示',
+    setting_hideByUser: '指定したユーザーの作品を非表示',
     setting_hideByUserPlaceholder: 'ユーザーIDを入力してください（例："12345|67890"）',
     setting_clearFollowingCache: 'キャッシュをクリア',
     setting_clearFollowingCacheHelp: 'フォローしているアーティストの情報がローカルに1日保存されます。すぐに更新したい場合は、このキャッシュをクリアしてください。',
@@ -1688,33 +1699,75 @@ function findWorksGridCommon() {
     });
     return { container: container, pageSelector: pageSelector };
 }
-// 列表类接口的取数，失败时有限次退避重试，供插画漫画与小说两条排序路径共用。
-// 这类请求每轮排序只有数次，不需要作品详情那样的全局退避与并发调节。
+// 超时范围包括响应体读取。仅等待响应头仍可能卡在 json()。
+async function fetchSortJson(url, credentials, timeoutMs = 15000) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const response = await fetch(url, { credentials, signal: controller.signal });
+        if (!response.ok) {
+            const error = new Error('HTTP ' + response.status);
+            error.status = response.status;
+            error.retryAfter = response.headers.get('retry-after');
+            throw error;
+        }
+        return await response.json();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function sortRetryDelay(value, fallback) {
+    if (!value) return fallback;
+    let ms = Number(value) * 1000;
+    if (!Number.isFinite(ms)) ms = Date.parse(value) - Date.now();
+    return ms > 0 ? ms : fallback;
+}
+
+// 搜索、用户和收藏列表共用，只有完整的成功响应才能进入排序。
 async function fetchPixivListJson(url) {
-    const LIST_FETCH_ATTEMPTS = 3;
-    for (let attempt = 1; attempt <= LIST_FETCH_ATTEMPTS; attempt++) {
+    const pageUrl = location.href;
+    for (let attempt = 1; ; attempt++) {
+        if (location.href !== pageUrl) throw new Error('Page changed');
+        let json;
         try {
-            let response = await fetch(url, { credentials: 'include' });
-            if (response.ok) {
-                let json = await response.json();
-                if (json && !json.error) {
-                    return json;
-                }
-                throw new Error('API error: ' + (json && json.message));
-            }
-            if (response.status !== 429 && response.status < 500) {
-                throw new Error('HTTP ' + response.status);
-            }
-            iLog.w('List request failed with HTTP ' + response.status + ', attempt ' + attempt + '.');
+            json = await fetchSortJson(url, 'include');
         } catch (err) {
-            if (attempt === LIST_FETCH_ATTEMPTS || /^(HTTP 4|API error)/.test(err.message)) {
+            const delay = sortRetryDelay(err.retryAfter, 1000 * attempt);
+            if (attempt >= 3 || delay > 15000 || (err.status && err.status !== 429 && err.status < 500)) {
                 throw err;
             }
-            iLog.w('List request failed: ' + err + ', attempt ' + attempt + '.');
+            iLog.w('List request failed: ' + err + ', retry ' + attempt + '/2.');
+            await new Promise(resolve => setTimeout(resolve, delay));
+            continue;
         }
-        await new Promise(function (resolve) { setTimeout(resolve, 1000 * attempt); });
+        if (!json || json.error || !json.body) throw new Error('API error: ' + (json && json.message));
+        return json;
     }
-    throw new Error('list request still failing after ' + LIST_FETCH_ATTEMPTS + ' attempts: ' + url);
+}
+
+function showSortFailure(grid, reason, retry) {
+    iLog.e('Sort aborted: ' + reason);
+    $('#pp-sort-failure').remove();
+    if (!grid || !$(grid)[0]?.isConnected) return;
+    const messages = {
+        [Lang.zh_CN]: { failed: '排序未完成，请稍后重试', retry: '重试' },
+        [Lang.en_US]: { failed: 'Sort failed. Please retry later.', retry: 'Retry' },
+        [Lang.ru_RU]: { failed: 'Сортировка не завершена. Повторите позже.', retry: 'Повторить' },
+        [Lang.ja_JP]: { failed: '並べ替えに失敗しました。後でもう一度お試しください。', retry: '再試行' },
+    };
+    const text = messages[g_language] || messages[Lang.en_US];
+    const notice = $('<div id="pp-sort-failure" role="alert"></div>')
+        .css({ color: 'var(--charcoal-text1)', margin: '12px 0', textAlign: 'center' })
+        .text(text.failed);
+    $('<button type="button"></button>').text(text.retry)
+        .css({ marginLeft: '12px', padding: '6px 14px', borderRadius: '16px', cursor: 'pointer',
+            color: 'var(--charcoal-text1)', background: 'var(--charcoal-surface2)', border: '1px solid currentColor' })
+        .one('click', function () {
+            notice.remove();
+            retry();
+        }).appendTo(notice);
+    $(grid).before(notice);
 }
 // 判断卡片能否作为排序重建的模板。须与 clearAndUpdateWorks 模板提取阶段的必需元素一一对应：
 // 已被 processElementListCommon 处理的 .pp-control、其首个链接内已载入的缩略图、
@@ -3101,6 +3154,58 @@ function gmcInitialized() {
     UpdateLogLevel();
     StartLoad();
 }
+// 设置面板和列表共用互斥行为。旧配置同时开启两项时优先隐藏 AI，避免清空整页。
+function bindAiOptions(hide, only, refresh) {
+    if (hide.prop('checked')) only.prop('checked', false);
+    for (const [current, other] of [[hide, only], [only, hide]]) {
+        current.off('change.ppAi').on('change.ppAi', function () {
+            if (this.checked) other.prop('checked', false);
+            if (refresh) refresh();
+        });
+    }
+}
+// 容量与取数接口一致。末页、屏蔽和去重都会使实际数量减少。
+function worksPerPage(content, page) {
+    if (content === 'novel') return 30;
+    return page === 'Search' ? 60 : 48;
+}
+
+function bindWorkEstimate(input, output, content, page) {
+    const size = worksPerPage(content, page);
+    const labels = ['最多 %1 件', 'Up to %1 works', 'До %1 работ', '最大 %1 件'];
+    let timer = null;
+    function update() {
+        timer = null;
+        const pages = Number(input.val());
+        const total = pages * size;
+        const valid = Number.isSafeInteger(pages) && pages > 0 && Number.isSafeInteger(total);
+        output.text(valid ? (labels[g_language] || labels[1]).replace('%1', total.toLocaleString()) : '—');
+    }
+    update();
+    // 每次只安排一次尾部更新，持续输入时每秒读取最新值，空闲时没有定时任务。
+    input.off('input.ppEstimate').on('input.ppEstimate', function () {
+        if (timer === null) timer = setTimeout(update, 1000);
+    });
+}
+
+function validatePanelBounds(event) {
+    for (const [content, page] of SORT_PROFILE_GROUPS) {
+        const prefix = 'gmc-frame_field_' + content + page;
+        const lower = document.getElementById(prefix + 'FavFilter');
+        const upper = document.getElementById(prefix + 'FavMax');
+        if (!lower || !upper) continue;
+        const error = invalidBookmarkBound(lower.value.trim() || '0', upper.value.trim() || '0');
+        if (!error) continue;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const field = error === 'favMax' ? upper : lower;
+        field.setCustomValidity(Texts[g_language].setting_rangeError);
+        field.reportValidity();
+        field.setCustomValidity('');
+        return;
+    }
+}
+
 function gmcOpened() {
     iLog.d('gmcOpened()');
 
@@ -3115,6 +3220,31 @@ function gmcOpened() {
 
         if (checkboxes.length > 0) {
             checkboxes.addClass('gmc-checkbox');
+            // 设置面板中 0 代表关闭，非零上限与列表输入框使用同一校验。
+            const save = document.getElementById('gmc-frame_saveBtn');
+            if (save) save.addEventListener('click', validatePanelBounds, true);
+            for (const [content, page] of SORT_PROFILE_GROUPS) {
+                const prefix = '#gmc-frame_' + content + page;
+                const hide = $(prefix + 'AiFilter_var input[type=checkbox]');
+                const only = $(prefix + 'AiOnly_var input[type=checkbox]');
+                bindAiOptions(hide, only);
+                const pageInput = $(prefix + 'PageCount_var input');
+                if (pageInput.length) {
+                    const row = $(prefix + 'PageCount_var');
+                    // 将输入框和数量提示放在同一行，窄面板中二者一起换行。
+                    let pair = row.children('.pp-page-pair');
+                    if (!pair.length) {
+                        pair = $('<div class="pp-page-pair"></div>')
+                            .css({ display: 'inline-flex', alignItems: 'center', gap: '8px', maxWidth: '100%' });
+                        row.css('flex-wrap', 'wrap').append(pair);
+                        pageInput.css({ width: '6em', minWidth: 0, boxSizing: 'border-box' });
+                        const output = $('<span class="pp-page-estimate" aria-live="polite"></span>')
+                            .css({ whiteSpace: 'nowrap', color: '#474747', fontVariantNumeric: 'tabular-nums' });
+                        pair.append(pageInput, output);
+                        bindWorkEstimate(pageInput, output, content, page);
+                    }
+                }
+            }
         } else {
             setTimeout(updateCheckboxes, 100);
         }
@@ -3146,7 +3276,7 @@ function gmcSaved() {
 function gmcClosed() {
     iLog.d('gmcClosed()');
 }
-// 六组排序设置的字段定义。插画漫画组 13 项，另含一项仅供迁移的隐藏字段；小说组 8 项。
+// 六组排序设置的字段定义。插画漫画组 14 项，另含一项仅供迁移的隐藏字段；小说组 11 项。
 // GM_config 的字段 id 为「内容类型 + 页面 + 语义后缀」，例如 illustMemberPageCount。
 // 运行期由 ConvertSettingsFromGMC 按当前页面选出一组，展开为上游沿用的扁平字段名，
 // g_settings.pageCount 等既有读取点因此无需改动。
@@ -3155,6 +3285,7 @@ const ILLUST_SORT_FIELDS = [
     ['Enable', 'enableSort', 'checkbox', true, 'setting_sort'],
     ['PageCount', 'pageCount', 'text', 3, 'setting_maxPage'],
     ['FavFilter', 'favFilter', 'text', 0, 'setting_hideWork'],
+    ['FavMax', 'favMax', 'text', 0, 'setting_favMax'],
     ['AiFilter', 'aiFilter', 'checkbox', false, 'setting_hideAiWork'],
     ['AiOnly', 'aiOnly', 'checkbox', false, 'setting_onlyAiWork'],
     ['HideFavorite', 'hideFavorite', 'checkbox', false, 'setting_hideFav'],
@@ -3171,6 +3302,9 @@ const NOVEL_SORT_FIELDS = [
     ['Enable', 'enableNovelSort', 'checkbox', true, 'setting_sort'],
     ['PageCount', 'novelPageCount', 'text', 3, 'setting_novelMaxPage'],
     ['FavFilter', 'novelFavFilter', 'text', 0, 'setting_novelHideWork'],
+    ['FavMax', 'novelFavMax', 'text', 0, 'setting_favMax'],
+    ['AiFilter', 'novelAiFilter', 'checkbox', false, 'setting_hideAiWork'],
+    ['AiOnly', 'novelAiOnly', 'checkbox', false, 'setting_onlyAiWork'],
     ['HideFavorite', 'novelHideFavorite', 'checkbox', false, 'setting_novelHideFav'],
     ['HideByTag', 'novelHideByTag', 'checkbox', false, 'setting_hideByTag'],
     ['HideByTagRegex', 'novelHideByTagRegex', 'text', '', 'setting_hideByTagPlaceholder'],
@@ -3613,7 +3747,7 @@ function importSettingsFromFile() {
 
 /* ---------------------------------------- 预览 ---------------------------------------- */
 let autoLoadInterval = null;
-function PixivPreview() {
+function PixivPreview(groupGrid) {
     // 最终需要显示的预览图ID，用于避免鼠标滑过多张图片时，最终显示的图片错误
     let previewTargetIllustId = '';
 
@@ -3638,7 +3772,8 @@ function PixivPreview() {
 
     // 开启预览功能
     function ActivePreview() {
-        let returnMap = Pages[g_pageType].GetProcessedPageElements();
+        const returnMap = groupGrid ? { loadingComplete: true, controlElements: $(groupGrid).find('.pp-control') }
+            : Pages[g_pageType].GetProcessedPageElements();
         if (!returnMap.loadingComplete) {
             iLog.e('Page not load, should not call Preview!');
             return;
@@ -3680,8 +3815,7 @@ function PixivPreview() {
         }
 
         if (g_settings.previewByKey) {
-            $(document).unbind('keydown');
-            $(document).keydown((e) => {
+            $(document).off('keydown.ppPreview').on('keydown.ppPreview', (e) => {
                 if (e.keyCode != g_settings.previewKey) {
                     return;
                 }
@@ -3908,7 +4042,7 @@ function PixivPreview() {
         }
 
         // 这个页面有自动加载
-        if (Pages[g_pageType].HasAutoLoad && autoLoadInterval == null) {
+        if (!groupGrid && Pages[g_pageType].HasAutoLoad && autoLoadInterval == null) {
             autoLoadInterval = setInterval(ProcessAutoLoad, 1000);
             iLog.d('Auto load interval set.');
         }
@@ -4276,15 +4410,33 @@ function PixivPreview() {
     ActivePreview();
 }
 /* ---------------------------------------- 排序 ---------------------------------------- */
-let imageElementTemplate = null;
+// 搜索首屏可能只有部分卡片载入缩略图。只在当前网格的直接子项里选完整模板。
+function readyArtworkCard(grid) {
+    if (!grid?.isConnected) return null;
+    for (const card of grid.children) {
+        if (isUsableCardTemplate(card)) return card;
+    }
+    return null;
+}
+
+// 同时去掉目标地址和可见箭头。键盘和工具栏也必须遵守末页状态。
+function setPageLink(button, href, disabled) {
+    if (disabled) {
+        button.removeAttr('href').attr('aria-disabled', 'true').attr('hidden', 'hidden').hide();
+    } else {
+        button.removeAttr('hidden').attr('aria-disabled', 'false').attr('href', href).show();
+    }
+}
+
 function PixivSK(callback, templateChecked, onDeferred) {
+    if ($('#pp-loading').length) return;
+    const sortUrl = location.href;
+    $('#pp-sort-failure').remove();
     // 不合理的设定
     if (g_settings.pageCount < 1 || g_settings.favFilter < 0) {
         g_settings.pageCount = 3;
         g_settings.favFilter = 0;
     }
-    // 当前已经取得的页面数量
-    let currentGettingPageCount = 0;
     // 当前加载的页面 URL
     let currentUrl = 'https://www.pixiv.net/ajax/search/';
     let currentSearchWord = '';
@@ -4296,6 +4448,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
     let works = [];
     // 作品数量
     let worksCount = 0;
+    let reachedEnd = false;
 
     // 排序数据来源由页面类型决定：搜索页沿用上游逻辑，用户页与收藏页走 collectUserListWorks。
     let sortSource = getIllustSortSource(location.href);
@@ -4307,7 +4460,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
         return;
     }
     // 用户页与收藏页每页固定 48 件，2026-09-30 实测 artworks 子标签与收藏页的网格均为 48 个 li。
-    const USER_LIST_PAGE_SIZE = 48;
+    const USER_LIST_PAGE_SIZE = worksPerPage('illust', 'Member');
     let isOwnBookmarkPage = false;
     if (sortSource.kind === 'bookmark') {
         try {
@@ -4316,9 +4469,8 @@ function PixivSK(callback, templateChecked, onDeferred) {
             iLog.w('Cannot determine login user id, treating bookmark page as not own.');
         }
     }
-    // 卡片模板为全局缓存，站内跳转后若沿用上一个页面的模板，会用搜索页的卡片结构重建收藏页。
-    // 每轮排序重新提取；同一轮内切换排序方式仍复用缓存。
-    imageElementTemplate = null;
+    // 模板仅属于本次排序，切换排序指标时复用。
+    let imageElementTemplate = null;
 
     // 获取第 currentPage 页的作品
     // 这个方法还是用带 cookie 的请求，防止未登录拉不到数据
@@ -4390,264 +4542,65 @@ function PixivSK(callback, templateChecked, onDeferred) {
         return location.origin + '/ajax/search/' + apiType + '/' + encodeURIComponent(word) + '?word=' + encodeURIComponent(word) + '&' + apiParams.toString();
     }
 
-    let getWorks = function (onloadCallback) {
-        $('#pp-progress').text(Texts[g_language].sort_getWorks.replace('%1', currentGettingPageCount + 1).replace('%2', g_settings.pageCount));
-        let url = getArtworkAjaxUrl(currentSearchWord, currentPage, currentApiType, useLegacyArtworkUrlRule);
-
-        iLog.i('getWorks url: ' + url);
-
-        let req = new XMLHttpRequest();
-        req.open('GET', url, true);
-        req.onload = function (event) {
-            onloadCallback(req);
-        };
-        req.onerror = function (event) {
-            iLog.e('Request search page error!');
-        };
-
-        req.send(null);
-    };
-
-    function getFollowingOfType(user_id, type, offset) {
-        return new Promise(function (resolve, reject) {
-            if (offset == null) {
-                offset = 0;
+    async function getWorks() {
+        const seen = new Set();
+        for (let i = 0; i < g_settings.pageCount; i++) {
+            if (location.href !== sortUrl) throw new Error('Page changed');
+            $('#pp-progress').text(Texts[g_language].sort_getWorks.replace('%1', i + 1).replace('%2', g_settings.pageCount));
+            const url = getArtworkAjaxUrl(currentSearchWord, currentPage + i, currentApiType, useLegacyArtworkUrlRule);
+            const { body } = await fetchPixivListJson(url);
+            const rows = (body.illustManga || body.manga || body.illust)?.data;
+            if (!Array.isArray(rows)) throw new Error('Invalid artwork list on page ' + (currentPage + i));
+            if (!rows.length) {
+                reachedEnd = true;
+                break;
             }
-            let limit = 100;
-            let following_show = [];
-            $.ajax('https://www.pixiv.net/ajax/user/' + user_id + '/following?offset=' + offset + '&limit=' + limit + '&rest=' + type, {
-                async: true,
-                success: function (data) {
-                    if (data == null || data.error) {
-                        iLog.e('Following response contains an error.');
-                        resolve([]);
-                        return;
-                    }
-                    if (data.body.users.length == 0) {
-                        resolve([]);
-                        return;
-                    }
-                    $.each(data.body.users, function (i, user) {
-                        following_show.push(user.userId);
-                    });
-                    getFollowingOfType(user_id, type, offset + limit).then(function (members) {
-                        resolve(following_show.concat(members));
-                        return;
-                    });
-                },
-                error: function () {
-                    iLog.e('Request following failed.');
-                    resolve([]);
-                }
-            });
-        });
+            for (const work of rows) {
+                if (!work?.id || work.isMasked || seen.has(String(work.id))) continue;
+                seen.add(String(work.id));
+                works.push(work);
+            }
+        }
+        worksCount = works.length;
+        if (!worksCount) throw new Error('No works collected');
+        GetBookmarkCountUsingFetch(0);
     }
 
-    function getFollowingOfCurrentUser() {
-        return new Promise(function (resolve, reject) {
-            let user_id = '';
-
-            try {
-                user_id = dataLayer[0].user_id;
-            } catch (ex) {
-                iLog.e('Get user id failed.');
-                resolve([]);
-                return;
-            }
-
-            // show/hide
-            $('#pp-progress').text(Texts[g_language].sort_getPublicFollowing);
-
-            let following = GetLocalStorage('followingOfUid-' + user_id);
-            if (following != null && following != 'null') {
-                resolve(JSON.parse(following));
-                return;
-            }
-
-            getFollowingOfType(user_id, 'show').then(function (members) {
-                $('#pp-progress').text(Texts[g_language].sort_getPrivateFollowing);
-                getFollowingOfType(user_id, 'hide').then(function (members2) {
-                    let following = members.concat(members2);
-                    SetLocalStorage('followingOfUid-' + user_id, following);
-                    resolve(following);
-                });
-            });
-        });
+    async function getFollowingOfType(userId, type) {
+        const ids = [];
+        const limit = 100;
+        for (let offset = 0; ; offset += limit) {
+            if (location.href !== sortUrl) throw new Error('Page changed');
+            const json = await fetchPixivListJson('/ajax/user/' + userId + '/following?offset=' + offset +
+                '&limit=' + limit + '&rest=' + type);
+            const users = json.body.users;
+            if (!Array.isArray(users)) throw new Error('Invalid following list');
+            ids.push(...users.map(user => user.userId));
+            if (users.length < limit || offset + limit >= json.body.total) return ids;
+        }
     }
 
-    // 筛选已关注画师作品
-    let filterByUser = function () {
-        return new Promise(function (resolve, reject) {
-            if (!g_settings.hideFollowed) {
-                resolve();
-                return;
-            }
+    async function getFollowingOfCurrentUser() {
+        const userId = dataLayer[0].user_id;
+        const key = 'followingOfUid-' + userId;
+        const saved = GetLocalStorage(key);
+        if (saved && saved !== 'null') return JSON.parse(saved);
+        $('#pp-progress').text(Texts[g_language].sort_getPublicFollowing);
+        const visible = await getFollowingOfType(userId, 'show');
+        $('#pp-progress').text(Texts[g_language].sort_getPrivateFollowing);
+        const following = visible.concat(await getFollowingOfType(userId, 'hide'));
+        SetLocalStorage(key, following);
+        return following;
+    }
 
-            getFollowingOfCurrentUser().then(function (members) {
-                let tempWorks = [];
-                let hideWorkCount = 0;
-                $(works).each(function (i, work) {
-                    let found = false;
-                    for (let i = 0; i < members.length; i++) {
-                        if (members[i] == work.userId) {
-                            found = true;
-                            break;
-                        }
-                    }
-                    if (!found) {
-                        tempWorks.push(work);
-                    } else {
-                        hideWorkCount++;
-                    }
-                });
-                works = tempWorks;
-
-                iLog.i(hideWorkCount + ' works were hide by followed user.');
-                iLog.d(works);
-                resolve();
-            });
-        });
-    };
-
-    // 排序和筛选
-    // sortType: 0：收藏（喜欢）；1：点赞；2：查看
-    let filterAndSort = function (sortType = 0) {
-        return new Promise(function (resolve, reject) {
-            iLog.i('Start sort.');
-            iLog.d(works);
-
-            // 收藏量低于 FAV_FILTER 的作品不显示
-            let text = Texts[g_language].sort_filtering.replace('%2', g_settings.favFilter);
-            text = text.replace('%1', (g_settings.hideFavorite ? Texts[g_language].sort_filteringHideFavorite : ''));
-            $('#pp-progress').text(text); // 实际上这个太快完全看不到
-            let tmp = [];
-            let bookmarkFilteredCount = 0;
-            let unavailableCount = 0;
-            let aiFilteredCount = 0;
-            let tagFilteredCount = 0;
-            let userFilteredCount = 0;
-            let countFilteredCount = 0;
-            $(works).each(function (i, work) {
-                let bookmarkCount = work.bookmarkCount ? work.bookmarkCount : 0;
-                // 收藏数未取到的作品不参与收藏数筛选。上游在取回失败时把收藏数置 0，
-                // 高收藏作品会因一次瞬时限流被当作冷门作品剔除，且与真正的低收藏作品无法区分。
-                // 其余筛选与收藏数无关，仍照常生效。
-                if (work.bookmarkCountUnavailable) {
-                    unavailableCount++;
-                } else if (bookmarkCount < g_settings.favFilter) {
-                    bookmarkFilteredCount++;
-                    return true;
-                }
-                // 在自己的收藏页上，每件作品都带有 bookmarkData，「隐藏已收藏」会把整页清空，
-                // 因此自己的收藏页跳过这一项。他人的收藏页上 bookmarkData 反映的是当前登录用户
-                // 是否收藏过，该筛选仍有意义，照常生效。
-                if (g_settings.hideFavorite && work.bookmarkData && !isOwnBookmarkPage) {
-                    bookmarkFilteredCount++;
-                    return true;
-                }
-
-                /* —— Apply AI artworks filter firstly, then check show AI artworks only flag —— */
-                if (g_settings.aiFilter == 1 && work.aiType == 2) {
-                    aiFilteredCount++;
-                    return true;
-                }
-                if (g_settings.aiOnly && work.aiType != 2) {
-                    return true;
-                }
-
-                if (g_settings.hideByTag) {
-                    let regex = null;
-                    try {
-                        if (g_settings.hideByTagRegex && g_settings.hideByTagRegex.trim() !== '') {
-                            regex = new RegExp(g_settings.hideByTagRegex);
-                        }
-                    } catch (e) {
-                        iLog.w('Invalid hideByTagRegex: ' + g_settings.hideByTagRegex);
-                    }
-                    if (regex && regex.test(work.tags)) {
-                        tagFilteredCount++;
-                        return true;
-                    }
-                }
-                if (g_settings.hideByUser) {
-                    let users = null;
-                    try {
-                        users = g_settings.hideByUserList.split('|').map(function (item) {
-                            return item.trim();
-                        });
-                    } catch (e) {
-                        iLog.w('Invalid hideByUser: ' + g_settings.hideByUserList);
-                    }
-                    if (users && users.includes(work.userId)) {
-                        userFilteredCount++;
-                        return true;
-                    }
-                }
-                if (g_settings.hideCountLessThan >= 0 &&
-                    g_settings.hideCountMoreThan >= 0) {
-                    let less = g_settings.hideCountLessThan;
-                    let more = g_settings.hideCountMoreThan;
-                    let pageCount = 1;
-                    if (work.pageCount) {
-                        pageCount = work.pageCount;
-                    }
-                    if (less > 0 && pageCount < less) {
-                        countFilteredCount++;
-                        return true;
-                    }
-                    if (more > 0 && pageCount > more) {
-                        countFilteredCount++;
-                        return true;
-                    }
-                }
-                tmp.push(work);
-            });
-            iLog.i(bookmarkFilteredCount + ' works were hide by bookmark count.');
-            if (unavailableCount > 0) {
-                iLog.w(unavailableCount + ' works kept with unknown bookmark count, they were excluded from the bookmark count filter.');
-            }
-            iLog.i(aiFilteredCount + ' works were hide by AI type.');
-            iLog.i(tagFilteredCount + ' works were hide by tag.');
-            iLog.i(userFilteredCount + ' works were hide by user.');
-            iLog.i(countFilteredCount + ' works were hide by page count.');
-            works = tmp;
-
-            filterByUser().then(function () {
-                // 排序
-                works.sort(function (a, b) {
-                    let favA = 0;
-                    let favB = 0;
-                    if (sortType == 0) {
-                        favA = a.bookmarkCount;
-                        favB = b.bookmarkCount;
-                    }
-                    else if (sortType == 1) {
-                        favA = a.likeCount;
-                        favB = b.likeCount;
-                    } else if (sortType == 2) {
-                        favA = a.viewCount;
-                        favB = b.viewCount;
-                    }
-                    if (!favA) {
-                        favA = 0;
-                    }
-                    if (!favB) {
-                        favB = 0;
-                    }
-                    if (favA > favB) {
-                        return -1;
-                    }
-                    if (favA < favB) {
-                        return 1;
-                    }
-                    return 0;
-                });
-                iLog.i('Sort complete.');
-                iLog.d(works);
-                resolve();
-            });
-        });
-    };
+    let sortedStats;
+    let artworkOrder;
+    async function filterAndSort(sortType) {
+        if (!artworkOrder) artworkOrder = artworkSorter(works, g_settings, isOwnBookmarkPage, getFollowingOfCurrentUser);
+        const result = await artworkOrder(sortType);
+        works = result.rows;
+        sortedStats = result.stats;
+    }
 
     if (sortSource.kind !== 'search') {
         let pageMatch = location.href.match(/[?&]p=(\d+)/);
@@ -4688,13 +4641,13 @@ function PixivSK(callback, templateChecked, onDeferred) {
         }
         if (!searchWord) {
             iLog.e('Can not found search key word!');
+            if (callback) callback();
             return;
         }
         iLog.i('Search key word: ' + searchWord);
 
         // page
-        let page = url.match(/p=(\d*)/)[1];
-        currentPage = parseInt(page);
+        currentPage = Math.max(1, parseInt(new URL(url).searchParams.get('p'), 10) || 1);
         iLog.i('Current page: ' + currentPage);
 
         currentSearchWord = searchWord;
@@ -4706,12 +4659,12 @@ function PixivSK(callback, templateChecked, onDeferred) {
         iLog.e('???');
     }
 
-    // 用户页与收藏页在隐藏列表之前先确认能取到可用的卡片模板。模板取不到时若照常进入取数，
+    // 所有插画漫画页都在隐藏列表之前确认卡片模板。模板取不到时若照常进入取数，
     // 数百次请求之后才会在重建阶段失败，而列表在此期间一直处于隐藏状态。
     // 模板须等待：2026-09-30 实测收藏页载入后约 1 秒内，网格中已有 18 张缩略图，但尚无一张
     // 被 processElementListCommon 处理，下一秒才全部处理完。只检查一次会在这个间隙里误判为
     // 无模板而跳过排序，因此以 500 毫秒为间隔重新处理并检查，最多等待 10 秒。
-    if (sortSource.kind !== 'search' && !templateChecked) {
+    if (!templateChecked) {
         // 标签页不可见时先不计时。后台标签页与被最小化或遮挡的窗口中，pixiv 不会懒加载缩略图，
         // 模板永远无法就绪，计时器还会被浏览器节流。若照常计时，用中键在后台打开的收藏页会在
         // 超时后跳过排序，用户切换过去时看到的仍是未排序的列表。改为等到可见后再开始。
@@ -4720,7 +4673,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
             let onVisible = function () {
                 if (document.visibilityState !== 'hidden') {
                     document.removeEventListener('visibilitychange', onVisible);
-                    PixivSK(callback, false, onDeferred);
+                    if (location.href === sortUrl) PixivSK(callback, false, onDeferred);
                 }
             };
             document.addEventListener('visibilitychange', onVisible);
@@ -4730,44 +4683,42 @@ function PixivSK(callback, templateChecked, onDeferred) {
         // 位于精选作品之下，载入 5 秒后 24 张卡片仍只有占位的 figure 而无 img，卡片结构与 artworks
         // 子标签相同，只是首屏之外不会懒加载。若照常计时，打开主页 10 秒后排序就被跳过。
         // 等待期间经 onDeferred 先启用预览，避免用户不往下滚动时整页都没有预览。
-        Pages[g_pageType].ProcessPageElements();
-        let deferGrid = Pages[g_pageType].GetImageListContainer();
-        if (deferGrid && !isUsableCardTemplate(Pages[g_pageType].GetFirstImageElement())) {
-            let rect = deferGrid.getBoundingClientRect();
-            if (rect.top > window.innerHeight || rect.bottom < 0) {
-                iLog.i('Works grid is out of view, sorting will start when it scrolls into view.');
-                if (onDeferred) {
-                    onDeferred();
-                }
-                let startUrl = location.href;
-                let observer = new IntersectionObserver(function (entries) {
-                    if (!entries.some(function (e) { return e.isIntersecting; })) {
-                        return;
-                    }
-                    observer.disconnect();
-                    // 站内跳转后网格可能仍在文档中，已不是当前页面的网格，不再排序。
-                    if (location.href !== startUrl) {
-                        return;
-                    }
-                    PixivSK(callback, false, null);
-                }, { rootMargin: '200px 0px' });
-                observer.observe(deferGrid);
-                return;
-            }
-        }
         let waited = 0;
         let waitTemplate = setInterval(function () {
-            Pages[g_pageType].ProcessPageElements();
-            if (isUsableCardTemplate(Pages[g_pageType].GetFirstImageElement())) {
+            if (location.href !== sortUrl || $('#pp-loading').length || $('#pp-cancel-sort').length) {
                 clearInterval(waitTemplate);
-                iLog.i('Card template ready after ' + waited + 'ms.');
+                return;
+            }
+            if (document.visibilityState === 'hidden') return;
+            Pages[g_pageType].ProcessPageElements();
+            const grid = Pages[g_pageType].GetImageListContainer();
+            if (readyArtworkCard(grid)) {
+                clearInterval(waitTemplate);
+                iLog.i('Card template ready after ' + (waited + 500) + 'ms.');
                 PixivSK(callback, true, onDeferred);
                 return;
+            }
+            // 网格也可能晚于首轮检查才出现。视口外不消耗模板等待时间。
+            if (grid?.isConnected) {
+                const rect = grid.getBoundingClientRect();
+                if (rect.top > window.innerHeight || rect.bottom < 0) {
+                    clearInterval(waitTemplate);
+                    if (onDeferred) onDeferred();
+                    const observer = new IntersectionObserver(entries => {
+                        if (!entries.some(entry => entry.isIntersecting)) return;
+                        observer.disconnect();
+                        if (location.href === sortUrl && !$('#pp-cancel-sort').length) {
+                            PixivSK(callback, false, null);
+                        }
+                    });
+                    observer.observe(grid);
+                    return;
+                }
             }
             waited += 500;
             if (waited >= 10000) {
                 clearInterval(waitTemplate);
-                iLog.w('No usable card template on this page after 10s, sorting skipped.');
+                showSortFailure(grid, 'No usable card template after 10s', () => PixivSK(callback, false, onDeferred));
                 if (callback) {
                     callback();
                 }
@@ -4776,14 +4727,19 @@ function PixivSK(callback, templateChecked, onDeferred) {
         return;
     }
     let imageContainer = Pages[g_pageType].GetImageListContainer();
-    if (sortSource.kind !== 'search' && !imageContainer) {
-        iLog.w('Cannot find works grid on this page, sorting skipped.');
+    const sourceCard = readyArtworkCard(imageContainer);
+    if (!sourceCard) {
+        showSortFailure(imageContainer, 'Works grid changed before sorting', () => PixivSK(callback, false, onDeferred));
         if (callback) {
             callback();
         }
         return;
     }
-    // loading
+    // 隐藏列表后站点可能回收懒加载图片。预先复制，避免用到已退回占位状态的节点。
+    const firstImageElement = sourceCard.cloneNode(true);
+    setFavHidden(firstImageElement, false);
+    $(firstImageElement).find('.pp-bc-badge').remove();
+    $(firstImageElement).find('[data-mouseover]').removeAttr('data-mouseover');
     // 列表即将被隐藏，此后站内跳转须整页刷新。排序曾被推迟时 onDeferred 已把该标志置回 true。
     g_sortComplete = false;
     $(imageContainer).hide().before('<div id="pp-loading" style="width:100%;text-align:center;"><img src="' + g_loadingImage + '" /><p id="pp-progress" style="text-align: center;font-size: large;font-weight: bold;padding-top: 10px;color: var(--charcoal-text1);">0%</p></div>');
@@ -4792,7 +4748,9 @@ function PixivSK(callback, templateChecked, onDeferred) {
     // 放弃排序并恢复页面。用于列表已被隐藏之后才发生的失败，保证列表不会一直处于隐藏状态，
     // 也保证预览照常启用。
     let abortSort = function (reason) {
-        iLog.e('Sort aborted: ' + reason);
+        if (location.href === sortUrl) {
+            showSortFailure(imageContainer, reason, () => PixivSK(callback, false, onDeferred));
+        }
         $('#pp-loading').remove();
         $(imageContainer).show();
         if (callback) {
@@ -4800,8 +4758,8 @@ function PixivSK(callback, templateChecked, onDeferred) {
         }
     };
 
-    // page
-    if (true) {
+    // 分页只在排序成功后修改，失败时仍可用原站分页。
+    function updateArtworkPager() {
         let pageSelectorDiv = Pages[g_pageType].GetPageSelector();
         if (pageSelectorDiv == null || $(pageSelectorDiv).length === 0) {
             iLog.w('Cannot find page selector, skipping pagination controls modification.');
@@ -4816,9 +4774,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
             }
 
             $(pageSelectorDiv).find('button').remove();
-            while ($(pageSelectorDiv).find('a').length > 2) {
-                $(pageSelectorDiv).find('a:first').next().remove();
-            }
+            $(pageSelectorDiv).find('a').slice(1, -1).remove();
 
             for (let i = 0; i < 9; i++) {
                 $(pageSelectorDiv).find('a:last').before(newPageButtons[i]);
@@ -4845,91 +4801,17 @@ function PixivSK(callback, templateChecked, onDeferred) {
             let nextButton = $(pageSelectorDiv).find('a:last');
             nextButton.before(nextButton.clone());
             nextButton.remove();
-            $(pageSelectorDiv).find('a:first').attr('href', prevPageUrl).addClass('pp-prevPage');
-            $(pageSelectorDiv).find('a:last').attr('href', nextPageUrl).addClass('pp-nextPage');
+            setPageLink($(pageSelectorDiv).find('a:first').addClass('pp-prevPage'), prevPageUrl, currentPage === 1);
+            setPageLink($(pageSelectorDiv).find('a:last').addClass('pp-nextPage'), nextPageUrl, reachedEnd);
         }
     }
 
-    let onloadCallback = function (req) {
-            let no_artworks_found = false;
-
-            try {
-                let json = JSON.parse(req.responseText);
-                if (json.hasOwnProperty('error')) {
-                    if (json.error === false) {
-                        let data;
-                        if (json.body.illustManga) {
-                            data = json.body.illustManga.data;
-                        } else if (json.body.manga) {
-                            data = json.body.manga.data;
-                        } else if (json.body.illust) {
-                            data = json.body.illust.data;
-                        }
-                        if (data.length > 0) {
-                            works = works.concat(data);
-                        } else {
-                            no_artworks_found = true;
-                        }
-                    } else {
-                        iLog.e('ajax error!');
-                        return;
-                    }
-                } else {
-                    iLog.e('Key "error" not found!');
-                    return;
-                }
-            } catch (e) {
-                iLog.e('A invalid json string!');
-                iLog.i(req.responseText);
-            }
-
-            currentPage++;
-            currentGettingPageCount++;
-
-            // 后面已经没有作品了
-            if (no_artworks_found) {
-                iLog.w('No artworks found, ignore ' + (g_settings.pageCount - currentGettingPageCount) + ' pages.');
-                currentPage += g_settings.pageCount - currentGettingPageCount;
-                currentGettingPageCount = g_settings.pageCount;
-            }
-            // 设定数量的页面加载完成
-            if (currentGettingPageCount == g_settings.pageCount) {
-                iLog.i('Load complete, start to load bookmark count.');
-                iLog.d(works);
-
-                // 获取到的作品里面可能有广告，先删掉，否则后面一些处理需要做判断
-                let tempWorks = [];
-                let workIdsSet = new Set();
-                for (let i = 0; i < works.length; i++) {
-                    if (works[i].id && !workIdsSet.has(works[i].id)) {
-                        tempWorks.push(works[i]);
-                        workIdsSet.add(works[i].id);
-                    } else {
-                        iLog.w('ignore work: ' + works[i].id);
-                    }
-                }
-                works = tempWorks;
-                worksCount = works.length;
-                iLog.i('Clear ad container complete.');
-                iLog.d(works);
-
-                // GetBookmarkCount(0);
-                GetBookmarkCountUsingFetch(0);
-            } else {
-                getWorks(onloadCallback);
-            }
-        };
-
-    if (sortSource.kind === 'search') {
-        getWorks(onloadCallback);
-    } else {
-        // 以微任务启动，使 PixivSK 函数体内其后以 let 声明的函数全部完成初始化后再执行。
-        // 必须包一层函数：若直接写 .then(collectUserListWorks)，实参在此处立即求值，
-        // 该变量尚处于暂时性死区，会抛 ReferenceError。
-        Promise.resolve().then(function () {
-            return collectUserListWorks();
-        });
-    }
+    // 推迟到函数体内的 let 声明全部初始化之后。
+    Promise.resolve().then(() => {
+        if (g_settings.bookmarkGroups) return groupArtworks();
+        return sortSource.kind === 'search' ? getWorks() : collectUserListWorks();
+    })
+        .catch(abortSort);
 
     let fetchListJson = fetchPixivListJson;
 
@@ -4952,15 +4834,18 @@ function PixivSK(callback, templateChecked, onDeferred) {
                 ids.sort(function (a, b) { return Number(b) - Number(a); });
                 let start = (currentPage - 1) * USER_LIST_PAGE_SIZE;
                 let pageIds = ids.slice(start, start + g_settings.pageCount * USER_LIST_PAGE_SIZE);
+                reachedEnd = start + pageIds.length >= ids.length;
                 iLog.i('User has ' + ids.length + ' works in ' + sortSource.categories.join('+') + ', collecting ' + pageIds.length + '.');
                 // profile/illusts 按 id 批量取回 ArtworkCommonData，2026-09-30 实测其 body.works 为以 id 为键的对象，
                 // 字段与收藏页、搜索页的列表项一致，因此可直接复用下游的重建逻辑。
                 for (let i = 0; i < pageIds.length; i += USER_LIST_PAGE_SIZE) {
+                    if (location.href !== sortUrl) throw new Error('Page changed');
                     $('#pp-progress').text(Texts[g_language].sort_getWorks.replace('%1', i / USER_LIST_PAGE_SIZE + 1).replace('%2', Math.ceil(pageIds.length / USER_LIST_PAGE_SIZE)));
                     let batch = pageIds.slice(i, i + USER_LIST_PAGE_SIZE);
                     let query = batch.map(function (id) { return 'ids%5B%5D=' + id; }).join('&');
                     let json = await fetchListJson('/ajax/user/' + sortSource.userId + '/profile/illusts?' + query + '&work_category=illustManga&is_first_page=0&lang=' + lang);
-                    let got = Object.values(json.body.works || {});
+                    if (!json.body.works) throw new Error('Invalid artwork profile list');
+                    let got = Object.values(json.body.works);
                     if (got.length !== batch.length) {
                         iLog.w('Requested ' + batch.length + ' works but got ' + got.length + '.');
                     }
@@ -4979,11 +4864,14 @@ function PixivSK(callback, templateChecked, onDeferred) {
                         '&order=' + encodeURIComponent(sortSource.order) + '&mode=' + encodeURIComponent(sortSource.mode) + '&lang=' + lang;
                 };
                 for (let k = 0; k < g_settings.pageCount; k++) {
+                    if (location.href !== sortUrl) throw new Error('Page changed');
                     $('#pp-progress').text(Texts[g_language].sort_getWorks.replace('%1', k + 1).replace('%2', g_settings.pageCount));
                     let offset = (currentPage - 1 + k) * USER_LIST_PAGE_SIZE;
                     let json = await fetchListJson(listUrl(offset));
-                    collected = collected.concat(json.body.works || []);
-                    if (offset + USER_LIST_PAGE_SIZE >= json.body.total) {
+                    if (!Array.isArray(json.body.works)) throw new Error('Invalid artwork list');
+                    collected.push(...json.body.works);
+                    if (!json.body.works.length || offset + USER_LIST_PAGE_SIZE >= json.body.total) {
+                        reachedEnd = true;
                         break;
                     }
                 }
@@ -5005,10 +4893,10 @@ function PixivSK(callback, templateChecked, onDeferred) {
                 maskedCount++;
                 return false;
             }
-            if (seen.has(w.id)) {
+            if (seen.has(String(w.id))) {
                 return false;
             }
-            seen.add(w.id);
+            seen.add(String(w.id));
             return true;
         });
         worksCount = works.length;
@@ -5022,7 +4910,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
 
     let completeCount = 0;
     let failCount = 0;
-    let nextBatchIndex = 0;
+    let detailSuccesses = 0;
 
     // pixiv 对 /ajax/illust/{id} 有服务端速率限制。上游以 g_maxXhr 默认 64 的并发直接发起请求，
     // 既不判定状态码也不重试：429 的响应体是 HTML 错误页，对其调用 .json() 会抛 SyntaxError，
@@ -5035,7 +4923,8 @@ function PixivSK(callback, templateChecked, onDeferred) {
     const FETCH_BASE_DELAY = 800;
     const FETCH_MIN_CONCURRENCY = 4;
     let throttleUntil = 0;
-    let effectiveMaxXhr = g_maxXhr;
+    let effectiveMaxXhr = Number.isSafeInteger(g_maxXhr) && g_maxXhr > 0 ? Math.min(64, g_maxXhr) : 64;
+    let stopDetails = false;
     let rateLimitHits = 0;
     let networkErrors = 0;
 
@@ -5046,8 +4935,11 @@ function PixivSK(callback, templateChecked, onDeferred) {
     // 全局退避：一个请求被限流说明服务端已在拒绝，其余并发请求一并等待。
     let scheduleBackoff = function (attempt, retryAfterHeader) {
         // Retry-After 优先，否则指数退避。加随机量避免同一批请求同时重试。
-        let retryAfter = parseInt(retryAfterHeader, 10);
-        let delay = retryAfter > 0 ? retryAfter * 1000 : FETCH_BASE_DELAY * Math.pow(2, attempt - 1);
+        let delay = sortRetryDelay(retryAfterHeader, FETCH_BASE_DELAY * Math.pow(2, attempt - 1));
+        if (delay > 15000) {
+            stopDetails = true;
+            return;
+        }
         delay += Math.floor(Math.random() * 300);
         throttleUntil = Math.max(throttleUntil, Date.now() + delay);
     }
@@ -5059,57 +4951,49 @@ function PixivSK(callback, templateChecked, onDeferred) {
             if (wait > 0) {
                 await sleep(wait);
             }
-            let response;
+            if (stopDetails || location.href !== sortUrl) throw new Error('Detail requests stopped');
             try {
-                response = await fetch('https://www.pixiv.net/ajax/illust/' + illustId, { credentials: 'omit' });
+                return await fetchSortJson('https://www.pixiv.net/ajax/illust/' + illustId, 'omit');
             } catch (err) {
-                // pixiv 在压力下并不总是返回 429，也会直接关闭连接，此时 fetch 以
-                // TypeError: Failed to fetch 形式 reject。2026-09-30 实测在 www.pixiv.net 上
-                // 观察到 19 次 ERR_CONNECTION_CLOSED。这同属可恢复的瞬时故障，需与 429 一样重试，
-                // 否则该作品的收藏数照样丢失。
-                ++networkErrors;
-                if (attempt === FETCH_MAX_ATTEMPTS) {
+                if (err.status === 429) {
+                    ++rateLimitHits;
+                    if (effectiveMaxXhr > FETCH_MIN_CONCURRENCY) {
+                        effectiveMaxXhr = Math.max(FETCH_MIN_CONCURRENCY, Math.floor(effectiveMaxXhr / 2));
+                        iLog.w('Rate limited by pixiv, reducing concurrency to ' + effectiveMaxXhr + '.');
+                    }
+                } else if (err.status && err.status < 500) {
                     throw err;
+                } else if (!err.status) {
+                    ++networkErrors;
                 }
-                iLog.w('Connection failed for illustId ' + illustId + ', attempt ' + attempt + ', retrying.');
-                scheduleBackoff(attempt, null);
-                continue;
+                if (attempt === FETCH_MAX_ATTEMPTS || err.name === 'AbortError') throw err;
+                scheduleBackoff(attempt, err.retryAfter);
             }
-            if (response.ok) {
-                return await response.json();
-            }
-            if (response.status !== 429 && response.status < 500) {
-                throw new Error('HTTP ' + response.status);
-            }
-            if (response.status === 429) {
-                ++rateLimitHits;
-                if (effectiveMaxXhr > FETCH_MIN_CONCURRENCY) {
-                    effectiveMaxXhr = Math.max(FETCH_MIN_CONCURRENCY, Math.floor(effectiveMaxXhr / 2));
-                    iLog.w('Rate limited by pixiv, reducing concurrency to ' + effectiveMaxXhr + '.');
-                }
-            }
-            if (attempt === FETCH_MAX_ATTEMPTS) {
-                throw new Error('HTTP ' + response.status + ' after ' + attempt + ' attempts');
-            }
-            scheduleBackoff(attempt, response.headers.get('retry-after'));
         }
     }
 
     let GetBookmarkCountUsingFetch = function (index) {
+        if (location.href !== sortUrl) return;
+        if (stopDetails) {
+            abortSort('Detail requests throttled or unavailable');
+            return;
+        }
         if (index >= works.length) {
             clearAndUpdateWorks();
             return;
         }
         let batchCount = works.length - index;
         if (batchCount > effectiveMaxXhr) batchCount = effectiveMaxXhr;
-        nextBatchIndex = index + batchCount;
+        const nextBatchIndex = index + batchCount;
         let completed = 0;
+        let unavailable = 0;
         for (let i = 0; i < batchCount; i++) {
             let j = index + i;
             let illustId = works[j].id;
             fetchIllustDetail(illustId)
                 .then(json => {
-                    if (json && !json.error) {
+                    if (json && !json.error && Number.isFinite(json.body?.bookmarkCount)) {
+                        detailSuccesses++;
                         works[j].bookmarkCount = json.body.bookmarkCount;
                         works[j].likeCount = json.body.likeCount;
                         works[j].viewCount = json.body.viewCount;
@@ -5122,6 +5006,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
                 .catch(err => {
                     iLog.e('Fetch failed for illustId ' + illustId + ': ' + err);
                     works[j].bookmarkCountUnavailable = true;
+                    if (!err.status || err.status === 429 || err.status >= 500) unavailable++;
                     ++failCount;
                 })
                 .finally(() => {
@@ -5131,6 +5016,11 @@ function PixivSK(callback, templateChecked, onDeferred) {
                     }
                     $('#pp-loading').find('#pp-progress').text(text);
                     if (++completed === batchCount) {
+                        // 整批持续限流或离线时停止，避免后续数千件作品逐批耗尽重试。
+                        if (unavailable === batchCount && (detailSuccesses === 0 ||
+                            (batchCount >= Math.min(4, effectiveMaxXhr) && nextBatchIndex < works.length))) {
+                            stopDetails = true;
+                        }
                         GetBookmarkCountUsingFetch(nextBatchIndex);
                     }
                 });
@@ -5152,341 +5042,391 @@ function PixivSK(callback, templateChecked, onDeferred) {
     ---div: 作者头像和昵称
     */
     // sortType: 0：收藏（喜欢）；1：点赞；2：查看
-    let clearAndUpdateWorks = function (sortType = 0) {
-        filterAndSort(sortType).then(function () {
-            let container = Pages[g_pageType].GetImageListContainer();
-            let firstImageElement = Pages[g_pageType].GetFirstImageElement();
-            // 排序兼容 PixivBatchDownloader
-            $(firstImageElement).find('[data-mouseover]').removeAttr('data-mouseover');
+    async function renderArtworkCards(works, sortType) {
+        if (works.length && imageElementTemplate == null) {
+            // 先在局部变量上完成提取与校验，全部通过后才缓存为模板。
+            // 若先赋值后校验，校验失败时残缺的模板会被缓存，之后切换排序方式时继续使用。
+            let templateCandidate = firstImageElement.cloneNode(true);
 
-            // 容器或模板取不到时放弃重建并恢复列表。列表在取数开始时已被隐藏，
-            // 若此处直接 return，页面会停留在加载提示上，预览也不会启用。
-            if (!container) {
-                abortSort('cannot find image container for current page type');
-                return;
+            // 清理模板
+            // image
+            let control = $(templateCandidate).find('.pp-control');
+            if (control == null || control.length === 0) {
+                throw new Error('cannot find .pp-control in template');
             }
-            if (imageElementTemplate == null && !firstImageElement) {
-                abortSort('cannot find first image element for template extraction');
-                return;
+            let imageLink = control.find('a:first');
+            let img = imageLink.find('img:first');
+            let imageDiv = img.parent();
+            let imageLinkDiv = imageLink.parent();
+            let titleLinkParent = control.next();
+            if (img == null || img.length === 0 || imageDiv == null || imageDiv.length === 0 ||
+                imageLink == null || imageLink.length === 0 || imageLinkDiv == null || imageLinkDiv.length === 0 ||
+                titleLinkParent == null || titleLinkParent.length === 0) {
+                throw new Error('cannot find required elements in template (img/imageDiv/imageLink/imageLinkDiv/titleLinkParent)');
+            }
+            let titleLink = $('<a></a>');
+            if (titleLinkParent.children().length == 0) {
+                titleLinkParent.append(titleLink);
+            } else {
+                titleLink = titleLinkParent.children('a:first');
             }
 
-            if (imageElementTemplate == null) {
-                // 先在局部变量上完成提取与校验，全部通过后才缓存为模板。
-                // 若先赋值后校验，校验失败时残缺的模板会被缓存，之后切换排序方式时继续使用。
-                let templateCandidate = firstImageElement.cloneNode(true);
+            // author - 用户页可能不含作者信息，做可选处理
+            let authorDiv = titleLinkParent.next();
+            let authorLinkProfileImage = null;
+            let authorLink = null;
+            let authorName = null;
+            let authorImage = null;
+            if (authorDiv && authorDiv.length > 0) {
+                authorLinkProfileImage = authorDiv.find('a:first');
+                authorLink = authorDiv.find('a:last');
+                authorName = authorLink;
+                authorImage = $(authorDiv.find('img').get(0));
+            }
 
-                // 清理模板
-                // image
-                let control = $(templateCandidate).find('.pp-control');
-                if (control == null || control.length === 0) {
-                    abortSort('cannot find .pp-control in template');
-                    return;
-                }
-                let imageLink = control.find('a:first');
-                let img = imageLink.find('img:first');
-                let imageDiv = img.parent();
-                let imageLinkDiv = imageLink.parent();
-                let titleLinkParent = control.next();
-                if (img == null || img.length === 0 || imageDiv == null || imageDiv.length === 0 ||
-                    imageLink == null || imageLink.length === 0 || imageLinkDiv == null || imageLinkDiv.length === 0 ||
-                    titleLinkParent == null || titleLinkParent.length === 0) {
-                    abortSort('cannot find required elements in template (img/imageDiv/imageLink/imageLinkDiv/titleLinkParent)');
-                    return;
-                }
-                let titleLink = $('<a></a>');
-                if (titleLinkParent.children().length == 0) {
-                    titleLinkParent.append(titleLink);
-                } else {
-                    titleLink = titleLinkParent.children('a:first');
-                }
+            // others
+            let bookmarkDiv = imageLink.next();
+            let bookmarkSvg = bookmarkDiv.find('svg');
+            let additionTagDiv = imageLink.children('div:last');
 
-                // author - 用户页可能不含作者信息，做可选处理
-                let authorDiv = titleLinkParent.next();
-                let authorLinkProfileImage = null;
-                let authorLink = null;
-                let authorName = null;
-                let authorImage = null;
-                if (authorDiv && authorDiv.length > 0) {
-                    authorLinkProfileImage = authorDiv.find('a:first');
-                    authorLink = authorDiv.find('a:last');
-                    authorName = authorLink;
-                    authorImage = $(authorDiv.find('img').get(0));
-                }
+            if (!bookmarkDiv || bookmarkDiv.length === 0 || !additionTagDiv || additionTagDiv.length === 0) {
+                throw new Error('cannot find bookmarkDiv or additionTagDiv in template');
+            }
 
-                // others
-                let bookmarkDiv = imageLink.next();
-                let bookmarkSvg = bookmarkDiv.find('svg');
-                let additionTagDiv = imageLink.children('div:last');
+            let bookmarkCountDiv = additionTagDiv.clone();
+            bookmarkCountDiv.css({ 'top': 'auto', 'bottom': '0px', 'width': '65%' });
+            additionTagDiv.parent().append(bookmarkCountDiv);
 
-                if (!bookmarkDiv || bookmarkDiv.length === 0 || !additionTagDiv || additionTagDiv.length === 0) {
-                    abortSort('cannot find bookmarkDiv or additionTagDiv in template');
-                    return;
-                }
+            // 添加 class，方便后面修改内容
+            img.addClass('ppImg');
+            imageLink.addClass('ppImageLink');
+            titleLink.addClass('ppTitleLink');
+            if (authorLinkProfileImage && authorLinkProfileImage.length > 0) {
+                authorLinkProfileImage.addClass('ppAuthorLinkProfileImage');
+            }
+            if (authorLink && authorLink.length > 0) {
+                authorLink.addClass('ppAuthorLink');
+            }
+            if (authorName && authorName.length > 0) {
+                authorName.addClass('ppAuthorName');
+            }
+            if (authorImage && authorImage.length > 0) {
+                authorImage.addClass('ppAuthorImage');
+            }
+            bookmarkSvg.attr('class', bookmarkSvg.attr('class') + ' ppBookmarkSvg');
+            additionTagDiv.addClass('ppAdditionTag');
+            bookmarkCountDiv.addClass('ppBookmarkCount');
 
-                let bookmarkCountDiv = additionTagDiv.clone();
-                bookmarkCountDiv.css({ 'top': 'auto', 'bottom': '0px', 'width': '65%' });
-                additionTagDiv.parent().append(bookmarkCountDiv);
+            img.attr('src', '');
+            let animationTag = img.next();
+            if (animationTag.length != 0 && animationTag.get(0).tagName == 'SVG') {
+                animationTag.remove();
+            }
+            additionTagDiv.empty();
+            bookmarkCountDiv.empty();
+            bookmarkSvg.find('path:first').css('fill', 'rgb(31, 31, 31)');
+            bookmarkSvg.find('path:last').css('fill', 'rgb(255, 255, 255)');
+            imageDiv.find('svg').remove();
 
-                // 添加 class，方便后面修改内容
-                img.addClass('ppImg');
-                imageLink.addClass('ppImageLink');
-                titleLink.addClass('ppTitleLink');
+            if (g_settings.linkBlank) {
+                imageLink.attr('target', '_blank');
+                titleLink.attr('target', '_blank');
                 if (authorLinkProfileImage && authorLinkProfileImage.length > 0) {
-                    authorLinkProfileImage.addClass('ppAuthorLinkProfileImage');
+                    authorLinkProfileImage.attr('target', '_blank');
                 }
                 if (authorLink && authorLink.length > 0) {
-                    authorLink.addClass('ppAuthorLink');
+                    authorLink.attr('target', '_blank');
                 }
-                if (authorName && authorName.length > 0) {
-                    authorName.addClass('ppAuthorName');
-                }
-                if (authorImage && authorImage.length > 0) {
-                    authorImage.addClass('ppAuthorImage');
-                }
-                bookmarkSvg.attr('class', bookmarkSvg.attr('class') + ' ppBookmarkSvg');
-                additionTagDiv.addClass('ppAdditionTag');
-                bookmarkCountDiv.addClass('ppBookmarkCount');
+            }
+            imageElementTemplate = templateCandidate;
+        }
 
-                img.attr('src', '');
-                let animationTag = img.next();
-                if (animationTag.length != 0 && animationTag.get(0).tagName == 'SVG') {
-                    animationTag.remove();
-                }
-                additionTagDiv.empty();
-                bookmarkCountDiv.empty();
-                bookmarkSvg.find('path:first').css('fill', 'rgb(31, 31, 31)');
-                bookmarkSvg.find('path:last').css('fill', 'rgb(255, 255, 255)');
-                imageDiv.find('svg').remove();
+        const cards = document.createDocumentFragment();
+        for (let i = 0; i < works.length; i++) {
+            if (i && i % 50 === 0) {
+                $('#pp-progress').text(Texts[g_language].nsort_sorting + ' ' + i + '/' + works.length);
+                await new Promise(resolve => setTimeout(resolve, 0));
+                if (location.href !== sortUrl) throw new Error('Page changed');
+            }
+            let li = $(imageElementTemplate.cloneNode(true));
 
-                if (g_settings.linkBlank) {
-                    imageLink.attr('target', '_blank');
-                    titleLink.attr('target', '_blank');
-                    if (authorLinkProfileImage && authorLinkProfileImage.length > 0) {
-                        authorLinkProfileImage.attr('target', '_blank');
-                    }
-                    if (authorLink && authorLink.length > 0) {
-                        authorLink.attr('target', '_blank');
-                    }
-                }
-                imageElementTemplate = templateCandidate;
+            if (g_settings.bookmarkGroups) li.find('.ppImg,.ppAuthorImage').attr('loading', 'lazy');
+            let regularUrl = works[i].url;
+            if (g_settings.fullSizeThumb) {
+                regularUrl = convertThumbUrlToSmall(works[i].url);
+            }
+            li.find('.ppImg').attr('src', regularUrl).css('object-fit', 'contain');
+            li.find('.ppImageLink').attr('href', '/artworks/' + works[i].id);
+            li.find('.ppTitleLink').attr('href', '/artworks/' + works[i].id).text(works[i].title);
+            // 作者信息可能不存在（例如用户页），做可选处理
+            let authorLinkElements = li.find('.ppAuthorLink, .ppAuthorLinkProfileImage');
+            if (authorLinkElements.length > 0) {
+                authorLinkElements.attr('href', '/member.php?id=' + works[i].userId).attr({ 'userId': works[i].userId, 'profileImageUrl': works[i].profileImageUrl, 'userName': works[i].userName });
+            }
+            let authorNameElement = li.find('.ppAuthorName');
+            if (authorNameElement.length > 0) {
+                authorNameElement.text(works[i].userName);
+            }
+            let authorImageElement = li.find('.ppAuthorImage');
+            if (authorImageElement.length > 0) {
+                authorImageElement.parent().attr('title', works[i].userName);
+                authorImageElement.attr('src', works[i].profileImageUrl);
+            }
+            li.find('.pp-control').attr({ illustId: works[i].id, illustType: works[i].illustType || 0, pageCount: works[i].pageCount || 1 });
+            li.find('.ppBookmarkSvg').removeAttr('bookmarkId').attr('illustId', works[i].id);
+            if (works[i].bookmarkData) {
+                li.find('.ppBookmarkSvg').find('path').css('fill', 'rgb(255, 64, 96)');
+                li.find('.ppBookmarkSvg').attr('bookmarkId', works[i].bookmarkData.id);
+            }
+            if (works[i].xRestrict !== 0) {
+                let R18HTML = '<div style="margin-top: 2px; margin-left: 2px;"><div style="color: rgb(255, 255, 255);font-weight: bold;font-size: 10px;line-height: 1;padding: 3px 6px;border-radius: 3px;background: rgb(255, 64, 96);">R-18</div></div>';
+                li.find('.ppAdditionTag').append(R18HTML);
+            }
+            if (works[i].pageCount > 1) {
+                let pageCountHTML = '<div style="display: flex;-webkit-box-align: center;align-items: center;box-sizing: border-box;margin-left: auto;height: 20px;color: rgb(255, 255, 255);font-size: 10px;line-height: 12px;font-weight: bold;flex: 0 0 auto;padding: 4px 6px;background: rgba(0, 0, 0, 0.32);border-radius: 10px;">\<svg viewBox="0 0 9 10" width="9" height="10" style="stroke: none;line-height: 0;font-size: 0px;fill: currentcolor;"><path d="M8,3 C8.55228475,3 9,3.44771525 9,4 L9,9 C9,9.55228475 8.55228475,10 8,10 L3,10 C2.44771525,10 2,9.55228475 2,9 L6,9 C7.1045695,9 8,8.1045695 8,7 L8,3 Z M1,1 L6,1 C6.55228475,1 7,1.44771525 7,2 L7,7 C7,7.55228475 6.55228475,8 6,8 L1,8 C0.44771525,8 0,7.55228475 0,7 L0,2 C0,1.44771525 0.44771525,1 1,1 Z"></path></svg><span style="margin-left: 2px;">' + works[i].pageCount + '</span></div>';
+                li.find('.ppAdditionTag').append(pageCountHTML);
+            }
+            let countHtml = '';
+            // 收藏数取回失败的作品没有这三项数值，显示问号而不是 undefined。
+            // 2026-09-30 实测收藏页在持续限流下有 16 件作品重试 6 次后仍未取到，徽章显示为 ❤️undefined。
+            const unknownCount = works[i].bookmarkCountUnavailable;
+            if (sortType === -1 && Number.isFinite(works[i].bookmarkCount)) countHtml = '❤️' + works[i].bookmarkCount;
+            if (sortType == 0) {
+                countHtml = '❤️' + (unknownCount ? '?' : works[i].bookmarkCount);
+            } else if (sortType == 1) {
+                countHtml = '👍' + (unknownCount ? '?' : works[i].likeCount ?? '?');
+            } else if (sortType == 2) {
+                countHtml = '👀' + (unknownCount ? '?' : works[i].viewCount ?? '?');
+            }
+            let bookmarkCountHTML = '<div style="margin-bottom: 6px; margin-left: 2px;"><div style="color: rgb(7, 95, 166);font-weight: bold;font-size: 13px;line-height: 1;padding: 3px 6px;border-radius: 3px;background: rgb(204, 236, 255);">' + countHtml + '</div></div>';
+            if (countHtml) li.find('.ppBookmarkCount').append(bookmarkCountHTML);
+            else li.find('.ppBookmarkCount').remove();
+            if (works[i].illustType == 2) {
+                let animationHTML = '<svg viewBox="0 0 24 24" style="width: 48px; height: 48px;stroke: none;fill: rgb(255, 255, 255);line-height: 0;font-size: 0px;vertical-align: middle;position:absolute;"><circle cx="12" cy="12" r="10" style="fill: rgb(0, 0, 0);fill-opacity: 0.4;"></circle><path d="M9,8.74841664 L9,15.2515834 C9,15.8038681 9.44771525,16.2515834 10,16.2515834 C10.1782928,16.2515834 10.3533435,16.2039156 10.5070201,16.1135176 L16.0347118,12.8619342 C16.510745,12.5819147 16.6696454,11.969013 16.3896259,11.4929799 C16.3034179,11.3464262 16.1812655,11.2242738 16.0347118,11.1380658 L10.5070201,7.88648243 C10.030987,7.60646294 9.41808527,7.76536339 9.13806578,8.24139652 C9.04766776,8.39507316 9,8.57012386 9,8.74841664 Z"></path></svg>';
+                li.find('.ppImg').after(animationHTML);
             }
 
-            $(container).empty();
-            for (let i = 0; i < works.length; i++) {
-                let li = $(imageElementTemplate.cloneNode(true));
+            cards.appendChild(li[0]);
+        }
+        if (location.href !== sortUrl) throw new Error('Page changed');
+        return cards;
+    }
 
-                let regularUrl = works[i].url;
-                if (g_settings.fullSizeThumb) {
-                    regularUrl = convertThumbUrlToSmall(works[i].url);
-                }
-                li.find('.ppImg').attr('src', regularUrl).css('object-fit', 'contain');
-                li.find('.ppImageLink').attr('href', '/artworks/' + works[i].id);
-                li.find('.ppTitleLink').attr('href', '/artworks/' + works[i].id).text(works[i].title);
-                // 作者信息可能不存在（例如用户页），做可选处理
-                let authorLinkElements = li.find('.ppAuthorLink, .ppAuthorLinkProfileImage');
-                if (authorLinkElements.length > 0) {
-                    authorLinkElements.attr('href', '/member.php?id=' + works[i].userId).attr({ 'userId': works[i].userId, 'profileImageUrl': works[i].profileImageUrl, 'userName': works[i].userName });
-                }
-                let authorNameElement = li.find('.ppAuthorName');
-                if (authorNameElement.length > 0) {
-                    authorNameElement.text(works[i].userName);
-                }
-                let authorImageElement = li.find('.ppAuthorImage');
-                if (authorImageElement.length > 0) {
-                    authorImageElement.parent().attr('title', works[i].userName);
-                    authorImageElement.attr('src', works[i].profileImageUrl);
-                }
-                li.find('.ppBookmarkSvg').attr('illustId', works[i].id);
-                if (works[i].bookmarkData) {
-                    li.find('.ppBookmarkSvg').find('path').css('fill', 'rgb(255, 64, 96)');
-                    li.find('.ppBookmarkSvg').attr('bookmarkId', works[i].bookmarkData.id);
-                }
-                if (works[i].xRestrict !== 0) {
-                    let R18HTML = '<div style="margin-top: 2px; margin-left: 2px;"><div style="color: rgb(255, 255, 255);font-weight: bold;font-size: 10px;line-height: 1;padding: 3px 6px;border-radius: 3px;background: rgb(255, 64, 96);">R-18</div></div>';
-                    li.find('.ppAdditionTag').append(R18HTML);
-                }
-                if (works[i].pageCount > 1) {
-                    let pageCountHTML = '<div style="display: flex;-webkit-box-align: center;align-items: center;box-sizing: border-box;margin-left: auto;height: 20px;color: rgb(255, 255, 255);font-size: 10px;line-height: 12px;font-weight: bold;flex: 0 0 auto;padding: 4px 6px;background: rgba(0, 0, 0, 0.32);border-radius: 10px;">\<svg viewBox="0 0 9 10" width="9" height="10" style="stroke: none;line-height: 0;font-size: 0px;fill: currentcolor;"><path d="M8,3 C8.55228475,3 9,3.44771525 9,4 L9,9 C9,9.55228475 8.55228475,10 8,10 L3,10 C2.44771525,10 2,9.55228475 2,9 L6,9 C7.1045695,9 8,8.1045695 8,7 L8,3 Z M1,1 L6,1 C6.55228475,1 7,1.44771525 7,2 L7,7 C7,7.55228475 6.55228475,8 6,8 L1,8 C0.44771525,8 0,7.55228475 0,7 L0,2 C0,1.44771525 0.44771525,1 1,1 Z"></path></svg><span style="margin-left: 2px;">' + works[i].pageCount + '</span></div>';
-                    li.find('.ppAdditionTag').append(pageCountHTML);
-                }
-                let countHtml = '';
-                // 收藏数取回失败的作品没有这三项数值，显示问号而不是 undefined。
-                // 2026-09-30 实测收藏页在持续限流下有 16 件作品重试 6 次后仍未取到，徽章显示为 ❤️undefined。
-                let unknownCount = works[i].bookmarkCountUnavailable;
-                if (sortType == 0) {
-                    countHtml = '❤️' + (unknownCount ? '?' : works[i].bookmarkCount);
-                } else if (sortType == 1) {
-                    countHtml = '👍' + (unknownCount ? '?' : works[i].likeCount);
-                } else if (sortType == 2) {
-                    countHtml = '👀' + (unknownCount ? '?' : works[i].viewCount);
-                }
-                let bookmarkCountHTML = '<div style="margin-bottom: 6px; margin-left: 2px;"><div style="color: rgb(7, 95, 166);font-weight: bold;font-size: 13px;line-height: 1;padding: 3px 6px;border-radius: 3px;background: rgb(204, 236, 255);">' + countHtml + '</div></div>';
-                li.find('.ppBookmarkCount').append(bookmarkCountHTML);
-                if (works[i].illustType == 2) {
-                    let animationHTML = '<svg viewBox="0 0 24 24" style="width: 48px; height: 48px;stroke: none;fill: rgb(255, 255, 255);line-height: 0;font-size: 0px;vertical-align: middle;position:absolute;"><circle cx="12" cy="12" r="10" style="fill: rgb(0, 0, 0);fill-opacity: 0.4;"></circle><path d="M9,8.74841664 L9,15.2515834 C9,15.8038681 9.44771525,16.2515834 10,16.2515834 C10.1782928,16.2515834 10.3533435,16.2039156 10.5070201,16.1135176 L16.0347118,12.8619342 C16.510745,12.5819147 16.6696454,11.969013 16.3896259,11.4929799 C16.3034179,11.3464262 16.1812655,11.2242738 16.0347118,11.1380658 L10.5070201,7.88648243 C10.030987,7.60646294 9.41808527,7.76536339 9.13806578,8.24139652 C9.04766776,8.39507316 9,8.57012386 9,8.74841664 Z"></path></svg>';
-                    li.find('.ppImg').after(animationHTML);
-                }
-
-                $(container).append(li);
+    function bindArtworkCards(container) {
+        // 监听加入书签点击事件，监听父节点，但是按照 <svg> 节点处理
+        $(container).find('.ppBookmarkSvg').parent().on('click', function (ev) {
+            if (g_csrfToken == '') {
+                iLog.e('No g_csrfToken, failed to add bookmark!');
+                alert('获取 Token 失败，无法添加，请到详情页操作。');
+                return;
+            }
+            // 非公开收藏
+            let restrict = 0;
+            if (ev.ctrlKey) {
+                restrict = 1;
             }
 
-            // 监听加入书签点击事件，监听父节点，但是按照 <svg> 节点处理
-            $('.ppBookmarkSvg').parent().on('click', function (ev) {
-                if (g_csrfToken == '') {
-                    iLog.e('No g_csrfToken, failed to add bookmark!');
-                    alert('获取 Token 失败，无法添加，请到详情页操作。');
-                    return;
-                }
-                // 非公开收藏
-                let restrict = 0;
-                if (ev.ctrlKey) {
-                    restrict = 1;
-                }
-
-                let _this = $(this).children('svg:first');
-                let illustId = _this.attr('illustId');
-                let bookmarkId = _this.attr('bookmarkId');
-                if (bookmarkId == null || bookmarkId == '') {
-                    iLog.i('Add bookmark, illustId: ' + illustId);
-                    $.ajax('/ajax/illusts/bookmarks/add', {
-                        method: 'POST',
-                        contentType: 'application/json;charset=utf-8',
-                        headers: { 'x-csrf-token': g_csrfToken },
-                        data: '{"illust_id":"' + illustId + '","restrict":' + restrict + ',"comment":"","tags":[]}',
-                        success: function (data) {
-                            iLog.d('addBookmark result: ');
-                            iLog.d(data);
-                            if (data.error) {
-                                iLog.e('Server returned an error: ' + data.message);
-                                return;
-                            }
-                            let bookmarkId = data.body.last_bookmark_id;
-                            iLog.i('Add bookmark success, bookmarkId is ' + bookmarkId);
-                            _this.attr('bookmarkId', bookmarkId);
-                            _this.find('path').css('fill', 'rgb(255, 64, 96)');
+            let _this = $(this).children('svg:first');
+            let illustId = _this.attr('illustId');
+            let bookmarkId = _this.attr('bookmarkId');
+            if (bookmarkId == null || bookmarkId == '') {
+                iLog.i('Add bookmark, illustId: ' + illustId);
+                $.ajax('/ajax/illusts/bookmarks/add', {
+                    method: 'POST',
+                    contentType: 'application/json;charset=utf-8',
+                    headers: { 'x-csrf-token': g_csrfToken },
+                    data: '{"illust_id":"' + illustId + '","restrict":' + restrict + ',"comment":"","tags":[]}',
+                    success: function (data) {
+                        iLog.d('addBookmark result: ');
+                        iLog.d(data);
+                        if (data.error) {
+                            iLog.e('Server returned an error: ' + data.message);
+                            return;
                         }
-                    });
+                        let bookmarkId = data.body.last_bookmark_id;
+                        iLog.i('Add bookmark success, bookmarkId is ' + bookmarkId);
+                        _this.attr('bookmarkId', bookmarkId);
+                        notifyGroupBookmark(_this, illustId, bookmarkId);
+                        _this.find('path').css('fill', 'rgb(255, 64, 96)');
+                    }
+                });
+            } else {
+                iLog.i('Delete bookmark, bookmarkId: ' + bookmarkId);
+                $.ajax('/rpc/index.php', {
+                    method: 'POST',
+                    headers: { 'x-csrf-token': g_csrfToken },
+                    data: { "mode": "delete_illust_bookmark", "bookmark_id": bookmarkId },
+                    success: function (data) {
+                        iLog.d('delete bookmark result: ');
+                        iLog.d(data);
+                        if (data.error) {
+                            iLog.e('Server returned an error: ' + data.message);
+                            return;
+                        }
+                        iLog.i('Delete bookmark success.');
+                        _this.attr('bookmarkId', '');
+                        notifyGroupBookmark(_this, illustId, null);
+                        _this.find('path:first').css('fill', 'rgb(31, 31, 31)');
+                        _this.find('path:last').css('fill', 'rgb(255, 255, 255)');
+                    }
+                });
+            }
+
+            _this.parent().focus();
+        });
+
+        $(container).find('.ppAuthorLink').on('mouseenter', function (e) {
+            let _this = $(this);
+
+            function getOffset(e) {
+                if (e.offsetParent) {
+                    let offset = getOffset(e.offsetParent);
+                    return {
+                        offsetTop: e.offsetTop + offset.offsetTop,
+                        offsetLeft: e.offsetLeft + offset.offsetLeft,
+                    };
                 } else {
-                    iLog.i('Delete bookmark, bookmarkId: ' + bookmarkId);
-                    $.ajax('/rpc/index.php', {
+                    return {
+                        offsetTop: e.offsetTop,
+                        offsetLeft: e.offsetLeft,
+                    };
+                }
+            }
+
+            let isFollowed = false;
+            $.ajax('https://www.pixiv.net/ajax/user/' + _this.attr('userId') + '?full=1', {
+                method: 'GET',
+                async: false,
+                success: function (data) {
+                    if (data.error == false && data.body.isFollowed) {
+                        isFollowed = true;
+                    }
+                },
+            });
+
+            $('.pp-authorDiv').remove();
+            let pres = $('<div class="pp-authorDiv"><div class="ppa-main" style="position: absolute; top: 0px; left: 0px; border-width: 1px; border-style: solid; z-index: 1; border-color: rgba(0, 0, 0, 0.08); border-radius: 8px;"><div class=""style="    width: 336px;    background-color: rgb(255, 255, 255);    padding-top: 24px;    flex-flow: column;"><div class=""style=" display: flex; align-items: center; flex-flow: column;"><a class="ppa-authorLink"><div role="img"size="64"class=""style=" display: inline-block; width: 64px; height: 64px; border-radius: 50%; overflow: hidden;"><img class="ppa-authorImage" width="64"height="64"style="object-fit: cover; object-position: center top;"></div></a><a class="ppa-authorLink"><div class="ppa-authorName" style=" line-height: 24px; font-size: 16px; font-weight: bold; margin: 4px 0px 0px;"></div></a><div class=""style=" margin: 12px 0px 24px;"><button type="button"class="ppa-follow"style=" padding: 9px 25px; line-height: 1; border: none; border-radius: 16px; font-weight: 700; background-color: #0096fa; color: #fff; cursor: pointer;"><span style="margin-right: 4px;"><svg viewBox="0 0 8 8"width="10"height="10"class=""style=" stroke: rgb(255, 255, 255); stroke-linecap: round; stroke-width: 2;"><line x1="1"y1="4"x2="7"y2="4"></line><line x1="4"y1="1"x2="4"y2="7"></line></svg></span>关注</button></div></div></div></div></div>');
+            $('body').append(pres);
+            let offset = getOffset(this);
+            pres.find('.ppa-main').css({ 'top': offset.offsetTop - 196 + 'px', 'left': offset.offsetLeft - 113 + 'px' });
+            pres.find('.ppa-authorLink').attr('href', '/member.php?id=' + _this.attr('userId'));
+            pres.find('.ppa-authorImage').attr('src', _this.attr('profileImageUrl'));
+            pres.find('.ppa-authorName').text(_this.attr('userName'));
+            if (isFollowed) {
+                pres.find('.ppa-follow').get(0).outerHTML = '<button type="button" class="ppa-follow followed" data-click-action="click" data-click-label="follow" style="padding: 9px 25px;line-height: 1;border: none;border-radius: 16px;font-size: 14px;font-weight: 700;cursor: pointer;">关注中</button>';
+            }
+            pres.find('.ppa-follow').attr('userId', _this.attr('userId'));
+            pres.on('mouseleave', function (e) {
+                $(this).remove();
+            }).on('mouseenter', function () {
+                $(this).addClass('mouseenter');
+            });
+
+            pres.find('.ppa-follow').on('click', function () {
+                let userId = $(this).attr('userId');
+                if ($(this).hasClass('followed')) {
+                    // 取关
+                    $.ajax('https://www.pixiv.net/rpc_group_setting.php', {
                         method: 'POST',
                         headers: { 'x-csrf-token': g_csrfToken },
-                        data: { "mode": "delete_illust_bookmark", "bookmark_id": bookmarkId },
+                        data: 'mode=del&type=bookuser&id=' + userId,
                         success: function (data) {
                             iLog.d('delete bookmark result: ');
                             iLog.d(data);
-                            if (data.error) {
-                                iLog.e('Server returned an error: ' + data.message);
-                                return;
+
+                            if (data.type == 'bookuser') {
+                                $('.ppa-follow').get(0).outerHTML = '<button type="button"class="ppa-follow"style=" padding: 9px 25px; line-height: 1; border: none; border-radius: 16px; font-weight: 700; background-color: #0096fa; color: #fff; cursor: pointer;"><span style="margin-right: 4px;"><svg viewBox="0 0 8 8"width="10"height="10"class=""style=" stroke: rgb(255, 255, 255); stroke-linecap: round; stroke-width: 2;"><line x1="1"y1="4"x2="7"y2="4"></line><line x1="4"y1="1"x2="4"y2="7"></line></svg></span>关注</button>';
                             }
-                            iLog.i('Delete bookmark success.');
-                            _this.attr('bookmarkId', '');
-                            _this.find('path:first').css('fill', 'rgb(31, 31, 31)');
-                            _this.find('path:last').css('fill', 'rgb(255, 255, 255)');
+                            else {
+                                iLog.e('Delete follow failed!');
+                            }
+                        }
+                    });
+                } else {
+                    // 关注
+                    $.ajax('https://www.pixiv.net/bookmark_add.php', {
+                        method: 'POST',
+                        headers: { 'x-csrf-token': g_csrfToken },
+                        data: 'mode=add&type=user&user_id=' + userId + '&tag=&restrict=0&format=json',
+                        success: function (data) {
+                            iLog.d('addBookmark result: ');
+                            iLog.d(data);
+                            // success
+                            if (data.length === 0) {
+                                $('.ppa-follow').get(0).outerHTML = '<button type="button" class="ppa-follow followed" data-click-action="click" data-click-label="follow" style="padding: 9px 25px;line-height: 1;border: none;border-radius: 16px;font-size: 14px;font-weight: 700;cursor: pointer;">关注中</button>';
+                            } else {
+                                iLog.e('Follow failed!');
+                            }
                         }
                     });
                 }
-
-                _this.parent().focus();
             });
-
-            $('.ppAuthorLink').on('mouseenter', function (e) {
-                let _this = $(this);
-
-                function getOffset(e) {
-                    if (e.offsetParent) {
-                        let offset = getOffset(e.offsetParent);
-                        return {
-                            offsetTop: e.offsetTop + offset.offsetTop,
-                            offsetLeft: e.offsetLeft + offset.offsetLeft,
-                        };
-                    } else {
-                        return {
-                            offsetTop: e.offsetTop,
-                            offsetLeft: e.offsetLeft,
-                        };
-                    }
+        }).on('mouseleave', function (e) {
+            setTimeout(function () {
+                if (!$('.pp-authorDiv').hasClass('mouseenter')) {
+                    $('.pp-authorDiv').remove();
                 }
+            }, 200);
+        });
+    }
 
-                let isFollowed = false;
-                $.ajax('https://www.pixiv.net/ajax/user/' + _this.attr('userId') + '?full=1', {
-                    method: 'GET',
-                    async: false,
-                    success: function (data) {
-                        if (data.error == false && data.body.isFollowed) {
-                            isFollowed = true;
-                        }
-                    },
+    async function groupArtworks() {
+        const lookup = groupLookup('illust', sortSource, page => getArtworkAjaxUrl(currentSearchWord, page,
+            currentApiType, useLegacyArtworkUrlRule), sortUrl);
+        const source = bookmarkGroupSource(lookup, isOwnBookmarkPage);
+        let following;
+        const followed = () => following || (following = getFollowingOfCurrentUser().catch(err => {
+            following = null;
+            throw err;
+        }));
+        // 两组切换数值排序时沿用同一个并发上限与退避状态。
+        let queue = Promise.resolve();
+        async function prepare(rows, profile, order, progress) {
+            let details = 0;
+            if (groupNeedsCounts(profile, order)) {
+                const load = queue.then(() => {
+                    stopDetails = false;
+                    return loadGroupDetails(rows, fetchIllustDetail, () => effectiveMaxXhr, progress);
                 });
+                queue = load.catch(() => {});
+                details = await load;
+            }
+            const result = await artworkSorter(rows, profile, true, followed)(order);
+            return { ...result, details };
+        }
+        await mountBookmarkGroups({ content: 'illust', source, grid: imageContainer, startPage: currentPage,
+            pager: Pages[g_pageType].GetPageSelector(), prepare, render: renderArtworkCards,
+            bind(container) {
+                bindArtworkCards(container);
+                if (g_settings.enablePreview) PixivPreview(container);
+            },
+            ready: callback,
+        });
+    }
 
-                $('.pp-authorDiv').remove();
-                let pres = $('<div class="pp-authorDiv"><div class="ppa-main" style="position: absolute; top: 0px; left: 0px; border-width: 1px; border-style: solid; z-index: 1; border-color: rgba(0, 0, 0, 0.08); border-radius: 8px;"><div class=""style="    width: 336px;    background-color: rgb(255, 255, 255);    padding-top: 24px;    flex-flow: column;"><div class=""style=" display: flex; align-items: center; flex-flow: column;"><a class="ppa-authorLink"><div role="img"size="64"class=""style=" display: inline-block; width: 64px; height: 64px; border-radius: 50%; overflow: hidden;"><img class="ppa-authorImage" width="64"height="64"style="object-fit: cover; object-position: center top;"></div></a><a class="ppa-authorLink"><div class="ppa-authorName" style=" line-height: 24px; font-size: 16px; font-weight: bold; margin: 4px 0px 0px;"></div></a><div class=""style=" margin: 12px 0px 24px;"><button type="button"class="ppa-follow"style=" padding: 9px 25px; line-height: 1; border: none; border-radius: 16px; font-weight: 700; background-color: #0096fa; color: #fff; cursor: pointer;"><span style="margin-right: 4px;"><svg viewBox="0 0 8 8"width="10"height="10"class=""style=" stroke: rgb(255, 255, 255); stroke-linecap: round; stroke-width: 2;"><line x1="1"y1="4"x2="7"y2="4"></line><line x1="4"y1="1"x2="4"y2="7"></line></svg></span>关注</button></div></div></div></div></div>');
-                $('body').append(pres);
-                let offset = getOffset(this);
-                pres.find('.ppa-main').css({ 'top': offset.offsetTop - 196 + 'px', 'left': offset.offsetLeft - 113 + 'px' });
-                pres.find('.ppa-authorLink').attr('href', '/member.php?id=' + _this.attr('userId'));
-                pres.find('.ppa-authorImage').attr('src', _this.attr('profileImageUrl'));
-                pres.find('.ppa-authorName').text(_this.attr('userName'));
-                if (isFollowed) {
-                    pres.find('.ppa-follow').get(0).outerHTML = '<button type="button" class="ppa-follow followed" data-click-action="click" data-click-label="follow" style="padding: 9px 25px;line-height: 1;border: none;border-radius: 16px;font-size: 14px;font-weight: 700;cursor: pointer;">关注中</button>';
-                }
-                pres.find('.ppa-follow').attr('userId', _this.attr('userId'));
-                pres.on('mouseleave', function (e) {
-                    $(this).remove();
-                }).on('mouseenter', function () {
-                    $(this).addClass('mouseenter');
-                });
+    let clearAndUpdateWorks = function (sortType = g_settings.resumeSortType || 0) {
+        filterAndSort(sortType).then(async function () {
+            if (location.href !== sortUrl) return;
+            let container = Pages[g_pageType].GetImageListContainer();
+            // 网格若已脱离页面，不能把结果插入旧网格。
+            if (!container?.isConnected) {
+                abortSort('cannot find image container for current page type');
+                return;
+            }
+            const cards = await renderArtworkCards(works, sortType);
+            if (location.href !== sortUrl) return;
+            $(container)[0].replaceChildren(cards);
+            if (!$('#sortTypeButtons').length) updateArtworkPager();
 
-                pres.find('.ppa-follow').on('click', function () {
-                    let userId = $(this).attr('userId');
-                    if ($(this).hasClass('followed')) {
-                        // 取关
-                        $.ajax('https://www.pixiv.net/rpc_group_setting.php', {
-                            method: 'POST',
-                            headers: { 'x-csrf-token': g_csrfToken },
-                            data: 'mode=del&type=bookuser&id=' + userId,
-                            success: function (data) {
-                                iLog.d('delete bookmark result: ');
-                                iLog.d(data);
-
-                                if (data.type == 'bookuser') {
-                                    $('.ppa-follow').get(0).outerHTML = '<button type="button"class="ppa-follow"style=" padding: 9px 25px; line-height: 1; border: none; border-radius: 16px; font-weight: 700; background-color: #0096fa; color: #fff; cursor: pointer;"><span style="margin-right: 4px;"><svg viewBox="0 0 8 8"width="10"height="10"class=""style=" stroke: rgb(255, 255, 255); stroke-linecap: round; stroke-width: 2;"><line x1="1"y1="4"x2="7"y2="4"></line><line x1="4"y1="1"x2="4"y2="7"></line></svg></span>关注</button>';
-                                }
-                                else {
-                                    iLog.e('Delete follow failed!');
-                                }
-                            }
-                        });
-                    } else {
-                        // 关注
-                        $.ajax('https://www.pixiv.net/bookmark_add.php', {
-                            method: 'POST',
-                            headers: { 'x-csrf-token': g_csrfToken },
-                            data: 'mode=add&type=user&user_id=' + userId + '&tag=&restrict=0&format=json',
-                            success: function (data) {
-                                iLog.d('addBookmark result: ');
-                                iLog.d(data);
-                                // success
-                                if (data.length === 0) {
-                                    $('.ppa-follow').get(0).outerHTML = '<button type="button" class="ppa-follow followed" data-click-action="click" data-click-label="follow" style="padding: 9px 25px;line-height: 1;border: none;border-radius: 16px;font-size: 14px;font-weight: 700;cursor: pointer;">关注中</button>';
-                                } else {
-                                    iLog.e('Follow failed!');
-                                }
-                            }
-                        });
-                    }
-                });
-            }).on('mouseleave', function (e) {
-                setTimeout(function () {
-                    if (!$('.pp-authorDiv').hasClass('mouseenter')) {
-                        $('.pp-authorDiv').remove();
-                    }
-                }, 200);
-            });
+            bindArtworkCards(container);
 
             if (works.length === 0) {
-                $(container).show().get(0).outerHTML = '<div class=""style="display: flex;align-items: center;justify-content: center; height: 408px;flex-flow: column;"><div class=""style="margin-bottom: 12px;color: rgba(0, 0, 0, 0.16);"><svg viewBox="0 0 16 16"size="72"style="fill: currentcolor;height: 72px;vertical-align: middle;"><path d="M8.25739 9.1716C7.46696 9.69512 6.51908 10 5.5 10C2.73858 10 0.5 7.76142 0.5 5C0.5 2.23858 2.73858 0 5.5 0C8.26142 0 10.5 2.23858 10.5 5C10.5 6.01908 10.1951 6.96696 9.67161 7.75739L11.7071 9.79288C12.0976 10.1834 12.0976 10.8166 11.7071 11.2071C11.3166 11.5976 10.6834 11.5976 10.2929 11.2071L8.25739 9.1716ZM8.5 5C8.5 6.65685 7.15685 8 5.5 8C3.84315 8 2.5 6.65685 2.5 5C2.5 3.34315 3.84315 2 5.5 2C7.15685 2 8.5 3.34315 8.5 5Z"transform="translate(2.25 2.25)"fill-rule="evenodd"clip-rule="evenodd"></path></svg></div><span class="sc-LzMCO fLDUzU">'
-                    + Texts[g_language].sort_noWork.replace('%1', worksCount) + '</span></div>';
+                // 保留网格本身，供下方插入取消排序按钮。替换 outerHTML 会使引用脱离文档。
+                const grid = $(container)[0];
+                const empty = document.createElement(grid.localName === 'ul' ? 'li' : 'div');
+                empty.style.cssText = 'grid-column:1/-1;width:100%;padding:32px 0;text-align:center;color:var(--charcoal-text1)';
+                empty.textContent = Texts[g_language].sort_noWork.replace('%1', worksCount);
+                grid.appendChild(empty);
             }
 
             // 恢复显示
@@ -5516,10 +5456,8 @@ function PixivSK(callback, templateChecked, onDeferred) {
                 bookmarkSortButton.click(() => clearAndUpdateWorks(0));
                 likeSortButton.click(() => clearAndUpdateWorks(1));
                 viewSortButton.click(() => clearAndUpdateWorks(2));
-                sortDiv.append(bookmarkSortButton);
-                sortDiv.append(likeSortButton);
-                sortDiv.append(viewSortButton);
-                SortControls.appendCancel(sortDiv);
+                if (works.length) sortDiv.append(bookmarkSortButton, likeSortButton, viewSortButton);
+                SortControls.appendCancel(sortDiv, sortedStats);
                 $(container).before(sortDiv);
             }
 
@@ -5549,27 +5487,16 @@ function PixivSK(callback, templateChecked, onDeferred) {
             if (callback) {
                 callback();
             }
-        });
+        }).catch(abortSort);
     }
 };
 
 /* ---------------------------------------- 小说 ---------------------------------------- */
 function PixivNS(callback) {
-    function findNovelSection() {
-        let worksContent = $('[data-ga4-label="works_content"]');
-        if (worksContent.length > 0) {
-            let cols = worksContent.find('[class*="col-span"]');
-            if (cols.length > 0) {
-                return cols.first().parent();
-            }
-        }
-        let ul = $('section:first').find('ul:first');
-        if (ul.length == 0) {
-            iLog.e('Can not found novel list.');
-            return null;
-        }
-        return ul;
-    }
+    const startUrl = location.href;
+    let activeGrid;
+    let reachedEnd = false;
+    let loading;
 
     function getSearchParamsWithoutPage() {
         return location.search.substr(1)
@@ -5638,178 +5565,186 @@ function PixivNS(callback) {
         return location.origin + '/ajax/search/novels/' + encodeURIComponent(key) + '?' + apiParams.toString();
     }
 
+    // 2026-12-16 搜索页实测：原站标题与简介都多了一层 flex 包装，向包装层写 HTML
+    // 会让链接、换行和文本分别参加横向布局。只复用网格槽位，不复制首件作品的内容或事件。
     function getNovelTemplate(ul) {
-        if (!ul) {
-            return null;
+        const slot = ul.children().filter(function () {
+            return this.querySelector('a[href*="/novel/show.php?id="]');
+        })[0];
+        if (!slot) throw new Error('Novel grid has no usable card');
+        const root = document.createElement(slot.localName);
+        root.className = slot.className;
+        root.classList.remove('ppd-workThumbnail');
+        root.classList.add('pp-novel-card');
+        if (!document.getElementById('pp-novel-style')) {
+            const style = document.createElement('style');
+            style.id = 'pp-novel-style';
+            style.textContent = `
+.pp-novel-card {
+    display: flex !important; align-items: flex-start; min-width: 0; max-width: 100%;
+    gap: 16px; box-sizing: border-box; color: var(--charcoal-text1);
+    content-visibility: auto; contain-intrinsic-block-size: auto 180px;
+}
+.pp-novel-card a { text-decoration: none; color: var(--charcoal-text1); }
+.pp-novel-card a:hover { text-decoration: underline; }
+.pp-novel-card .pns-cover { flex: 0 0 min(80px, 24%); }
+.pp-novel-card .pns-img { width: 100%; aspect-ratio: 5/7; object-fit: cover; border-radius: 8px; display: block; }
+.pp-novel-card .pns-body { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.pp-novel-card .pns-series, .pp-novel-card .pns-author {
+    display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    font-size: 13px; line-height: 20px; color: var(--charcoal-text2);
+}
+.pp-novel-card .pns-avatar { width: 16px; height: 16px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.pp-novel-card .pns-title, .pp-novel-card .pns-tag-list, .pp-novel-card .pns-desc {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+    overflow: hidden; white-space: normal; word-break: normal; overflow-wrap: anywhere;
+}
+.pp-novel-card .pns-title { font-size: 16px; font-weight: bold; line-height: 22px; max-height: 44px; }
+.pp-novel-card .pns-tag-list { font-size: 13px; line-height: 20px; max-height: 40px; margin-top: 4px; }
+.pp-novel-card .pns-tag-list a { color: var(--charcoal-text-link, var(--charcoal-text2)); margin-right: 8px; }
+.pp-novel-card .pns-tag-list .pns-rating { color: var(--charcoal-text-danger, #ff4060); font-weight: bold; }
+.pp-novel-card .pns-desc {
+    -webkit-line-clamp: 3; font-size: 14px; line-height: 21px; max-height: 63px;
+    color: var(--charcoal-text2); margin-top: 4px;
+}
+.pp-novel-card .pns-desc a { color: var(--charcoal-text2); text-decoration: underline; }
+.pp-novel-card .pns-meta {
+    display: flex; gap: 4px 10px; align-items: center; flex-wrap: wrap; font-size: 12px;
+    color: var(--charcoal-text2); line-height: 18px; margin-top: 4px;
+}
+.pp-novel-card .pns-like { margin-left: auto; cursor: pointer; border: 0; padding: 4px; background: transparent; display: flex; }
+.pp-novel-card .pns-like svg { width: 22px; height: 22px; }
+.pp-novel-card .pns-like:not([bookmark-id]) path { fill: none !important; stroke: var(--charcoal-text2); stroke-width: 2; }
+.pp-novel-card .pns-like[bookmark-id] path { fill: #ff4060; }
+.pp-novel-card .pns-like:hover path { stroke: #ff4060; }
+`;
+            document.head.appendChild(style);
         }
-        if (ul.length == 0 || ul.children().length == 0) {
-            iLog.e('Empty list, can not create template.');
-            return null;
-        }
-        let template = ul.children().eq(0).clone(true);
-        // 左侧图片
-        let picDiv = template.children().eq(0).children().eq(0);
-        picDiv.find('a:first').addClass('pns-link');
-        picDiv.find('img:first').addClass('pns-img');
-        // 右侧详情
-        let detailDiv = template.children().eq(0).children().eq(1).children().eq(0);
-        let titleDiv = detailDiv.children().eq(0);
-        if (titleDiv.children().length > 1) {
-            titleDiv.children().eq(0).addClass('pns-series');
-        } else {
-            // 如果作为模板的DIV没有系列，就自己加一个
-            let series = $('<a class="pns-series" href="/novel/series/000000"></a>');
-            series.css({
-                'display': 'inline-block',
-                'white-space': 'nowrap',
-                'text-overflow': 'ellipsis',
-                'overflow': 'hidden',
-                'max-width': '100%',
-                'line-height': '22px',
-                'font-size': '14px',
-                'text-decoration': 'none'
-            });
-            $('head').append('<style>.pns-series:visited{color:rgb(173,173,173)}</style>');
-            titleDiv.prepend(series);
-        }
-        titleDiv.children().eq(1).children().eq(0).addClass('pns-title').addClass('pns-link');
-        detailDiv.find('.gtm-novel-searchpage-result-user:first').addClass('pns-author-img');
-        detailDiv.find('.gtm-novel-searchpage-result-user:last').addClass('pns-author');
-        let tagDiv = detailDiv.children().eq(2).children().eq(0);
-        let bookmarkDiv = tagDiv.children().eq(2);
-        bookmarkDiv.find('span:first').addClass('pns-text-count');
-        if (bookmarkDiv.find('span').length < 3) {
-            let lastSpan = bookmarkDiv.find('span:last');
-            let newSpan = $('<span class="sc-a2e4344e-0 jYWqxI"><span><div class="sc-a2e4344e-1 qwlUc"><span class="sc-64133715-0 jVVkEz"><svg viewBox="0 0 12 12" size="12" class="sc-64133715-1 iNnScV"><path fill-rule="evenodd" clip-rule="evenodd" d="M9 0.75C10.6569 0.75 12 2.09315 12 3.75C12 7.71703 7.33709 10.7126 6.23256 11.3666C6.08717 11.4526 5.91283 11.4526 5.76744  11.3666C4.6629 10.7126 0 7.71703 0 3.75C0 2.09315 1.34315 0.75 3   0.75C4.1265 0.75 5.33911 1.60202 6 2.66823C6.66089 1.60202 7.8735 0.75 9 0.75Z"></path></svg></span><span class="pns-bookmark-count sc-a2e4344e-2 jjOPpe">1</span></div></span></span>');
-            newSpan.addClass(lastSpan.get(0).className);
-            lastSpan.after(newSpan);
-        } else {
-            bookmarkDiv.find('span:last').addClass('pns-bookmark-count').parent().addClass('pns-bookmark-div');
-        }
-        tagDiv.children().eq(0).empty().addClass('pns-tag-list');
-        let descDiv = tagDiv.children().eq(1);
-        descDiv.children().eq(0).addClass('pns-desc');
-        // 右下角爱心
-        let likeDiv = detailDiv.children().eq(2).children().eq(1);
-        let svg = likeDiv.find('svg');
-        svg.attr('class', svg.attr('class') + ' pns-like');
-        likeDiv.find('path:first').css('color', 'rgb(31, 31, 31)');
-        likeDiv.find('path:last').css('fill', 'rgb(255, 255, 255)');
-
-        return template;
+        root.innerHTML = `<a class="pns-link pns-cover"><img class="pns-img" loading="lazy" alt=""></a>
+            <div class="pns-body">
+                <a class="pns-series"></a>
+                <a class="pns-link pns-title"></a>
+                <a class="pns-author"></a>
+                <div class="pns-tag-list"></div>
+                <div class="pns-desc"></div>
+                <div class="pns-meta">
+                    <span class="pns-text-count"></span><span class="pns-reading-time"></span>
+                    <span class="pns-bookmark-div">♥ <span class="pns-bookmark-count"></span></span>
+                    <button class="pns-like" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21C10 19 2 14 2 8a5.5 5.5 0 0 1 10-3 5.5 5.5 0 0 1 10 3c0 6-8 11-10 13Z"/></svg></button>
+                </div>
+            </div>`;
+        return root;
     }
 
-    function fillTemplate(template, novel) {
-        if (template == null || novel == null) {
-            return null;
-        }
-        let link = template.find('.pns-link:first').attr('href').replace(/id=\d+/g, 'id=' + novel.id);
-        template.find('.pns-link').attr('href', link);
-        template.find('.pns-img').attr('src', novel.url);
-        if (novel.seriesId) {
-            let seriesLink = template.find('.pns-series').attr('href').replace(/\d+$/, novel.seriesId);
-            template.find('.pns-series').text(novel.seriesTitle).attr('title', novel.seriesTitle).attr('href', seriesLink);
-        } else {
-            template.find('.pns-series').hide();
-        }
-        template.find('.pns-title').text(novel.title).attr('title', novel.title);
-        template.find('.pns-title').parent().attr('title', novel.title);
-        let authorLink = template.find('.pns-author').attr('href').replace(/\d+$/, novel.userId);
-        template.find('.pns-author').text(novel.userName).attr('href', authorLink);
-        template.find('.pns-author-img').attr('href', authorLink).find('img').attr('src', novel.profileImageUrl);
-        let textCount = Number(novel.textCount);
-        let formattedTextCount = Number.isFinite(textCount) ? textCount.toLocaleString('en-US') : novel.textCount;
-        template.find('.pns-text-count').text(template.find('.pns-text-count').text().replace(/[\d,]+/, formattedTextCount));
-        if (novel.bookmarkCount == 0) {
-            template.find('.pns-bookmark-div').hide();
-        } else {
-            template.find('.pns-bookmark-count').text(novel.bookmarkCount);
-        }
-        let tagList = template.find('.pns-tag-list');
-        let search = getSearchParamsWithoutPage();
-        $.each(novel.tags, function (i, tag) {
-            let href = '/search?q=' + encodeURIComponent(tag) + '&type=novel' + (search.length > 0 ? '&' + search : '');
-            let tagItem = $('<span"><a style="color: rgb(61, 118, 153);" href="' + href + '">' + tag + '</a></span>');
-            if (tag == 'R-18' || tag == 'R-18G') {
-                tagItem.find('a').css({ 'color': 'rgb(255, 64, 96)', 'font-weight': 'bold' }).text(tag);
-            }
-            tagList.append(tagItem);
-        });
-        template.find('.pns-desc').html(novel.description).attr('title', template.find('.pns-desc').text());
-        let like = template.find('.pns-like');
-        like.attr('novel-id', novel.id);
-        if (novel.bookmarkData) {
-            like.attr('bookmark-id', novel.bookmarkData.id);
-            like.find('path:first').css('color', 'rgb(255, 64, 96)');
-            like.find('path:last').css('fill', 'rgb(255, 64, 96)');
-        }
-        like.click(function () {
-            if ($(this).attr('disable')) {
-                return;
-            }
-            let bid = $(this).attr('bookmark-id');
-            let nid = $(this).attr('novel-id');
-            if (bid) {
-                deleteBookmark($(this), bid);
+    // 仅重建纯文本、换行和安全的链接。忽略接口给出的样式、事件及其他活动内容。
+    function fillDescription(target, html) {
+        const parsed = document.createElement('template');
+        parsed.innerHTML = html || '';
+        for (const node of parsed.content.querySelectorAll('script,style,iframe,object')) node.remove();
+        for (const node of parsed.content.querySelectorAll('br,p,div')) node.before(' ');
+        const walker = document.createTreeWalker(parsed.content, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+            const node = walker.currentNode;
+            const href = node.parentElement?.closest('a')?.getAttribute('href');
+            if (href && /^(https?:\/\/|\/(?![\/\\]))/i.test(href)) {
+                const link = document.createElement('a');
+                link.href = href;
+                link.rel = 'noopener noreferrer';
+                link.textContent = node.data;
+                target.append(link);
             } else {
-                addBookmark($(this), nid, 0);
+                target.append(node.data);
             }
-            $(this).blur();
-        });
-        if (g_settings.linkBlank) {
-            template.find('a').attr('target', '_blank');
         }
-        return template;
+        target.title = target.textContent.trim();
+        if (!target.title) target.remove();
     }
 
-    function getNovelByPage(key, from, to, total) {
-        if (total == undefined) {
-            total = to - from;
+    function fillTemplate(template, novel, search) {
+        const card = template.cloneNode(true);
+        const find = selector => card.querySelector(selector);
+        const href = '/novel/show.php?id=' + novel.id;
+        find('.pns-cover').href = href;
+        if (novel.url) find('.pns-img').src = novel.url;
+        const title = find('.pns-title');
+        title.href = href;
+        title.textContent = title.title = novel.title || '';
+        const series = find('.pns-series');
+        if (novel.seriesId && novel.seriesTitle) {
+            series.href = '/novel/series/' + novel.seriesId;
+            series.textContent = series.title = novel.seriesTitle;
+        } else {
+            series.remove();
         }
-
-        let useLegacyUrlRule = isLegacyNovelSearchPage();
-        let url = getNovelAjaxUrl(key, from, useLegacyUrlRule);
-
-        updateProgress(Texts[g_language].nsort_getWorks.replace('1%', total - to + from + 1).replace('2%', total));
-
-        let novelList = [];
-        function onLoadFinish(data, resolve) {
-            if (data && data.body && data.body.novel && data.body.novel.data) {
-                novelList = novelList.concat(data.body.novel.data);
-            }
-
-            if (from == to - 1) {
-                resolve(novelList);
-            } else {
-                getNovelByPage(key, from + 1, to, total).then(function (list) {
-                    if (list && list.length > 0) {
-                        novelList = novelList.concat(list);
-                    }
-                    resolve(novelList);
-                });
-            }
+        const author = find('.pns-author');
+        author.href = '/users/' + novel.userId;
+        if (novel.profileImageUrl) {
+            const avatar = document.createElement('img');
+            avatar.className = 'pns-avatar';
+            avatar.alt = '';
+            avatar.loading = 'lazy';
+            avatar.src = novel.profileImageUrl;
+            author.append(avatar);
         }
+        author.append(novel.userName || '');
+        const count = novel.useWordCount ? novel.wordCount : novel.textCount;
+        const lang = (document.documentElement.lang || 'zh').split('-')[0];
+        const units = { zh: ['字', '词'], ja: ['文字', '語'], ru: [' зн.', ' слов'], en: [' chars', ' words'] };
+        find('.pns-text-count').textContent = count == null ? '' : formatCount(count) + (units[lang] || units.en)[novel.useWordCount ? 1 : 0];
+        const reading = formatReadingTime(novel.readingTime);
+        if (reading && novel.readingTime != null) find('.pns-reading-time').textContent = reading;
+        else find('.pns-reading-time').remove();
+        find('.pns-bookmark-count').textContent = formatCount(novel.bookmarkCount || 0);
+        const tags = find('.pns-tag-list');
+        for (const tag of novel.tags || []) {
+            const link = document.createElement('a');
+            link.href = search == null ? '/tags/' + encodeURIComponent(tag) + '/novels' :
+                '/search?q=' + encodeURIComponent(tag) + '&type=novel' + (search ? '&' + search : '');
+            link.textContent = tag;
+            if (tag === 'R-18' || tag === 'R-18G') link.className = 'pns-rating';
+            tags.append(link, ' ');
+        }
+        fillDescription(find('.pns-desc'), novel.description);
+        const like = find('.pns-like');
+        like.setAttribute('aria-label', ({ zh: '收藏', en: 'Bookmark', ja: 'ブックマーク', ru: 'Закладка' })[lang] || 'Bookmark');
+        like.setAttribute('novel-id', novel.id);
+        if (novel.bookmarkData) like.setAttribute('bookmark-id', novel.bookmarkData.id);
+        if (g_settings.linkBlank) card.querySelectorAll('a').forEach(a => { a.target = '_blank'; });
+        return card;
+    }
 
-        return new Promise(function (resolve, reject) {
-            iLog.i('getNovelByPage url: ' + url);
-            $.ajax({
-                url: url,
-                success: function (data) {
-                    onLoadFinish(data, resolve);
-                },
-                error: function () {
-                    iLog.e('get novel page ' + from + ' failed!');
-                    onLoadFinish(null, resolve);
-                },
-            });
-        });
+
+    async function getNovelByPage(key, from, to) {
+        const useLegacy = isLegacyNovelSearchPage();
+        const list = [];
+        const seen = new Set();
+        for (let page = from; page < to; page++) {
+            if (location.href !== startUrl) throw new Error('Page changed');
+            if (loading) updateProgress(Texts[g_language].nsort_getWorks.replace('1%', page - from + 1).replace('2%', to - from));
+            const json = await fetchPixivListJson(getNovelAjaxUrl(key, page, useLegacy));
+            const rows = json.body.novel?.data;
+            if (!Array.isArray(rows)) throw new Error('Invalid novel list on page ' + page);
+            if (!rows.length) {
+                reachedEnd = true;
+                break;
+            }
+            // 搜索列表以 30 件为一页，不能用筛选后的条数推算末页。
+            if (json.body.novel.total > 0 && page * worksPerPage('novel') >= json.body.novel.total) reachedEnd = true;
+            for (const novel of rows) {
+                if (!novel?.id || novel.isMasked || seen.has(String(novel.id))) continue;
+                seen.add(String(novel.id));
+                list.push(novel);
+            }
+            if (reachedEnd) break;
+        }
+        return list;
     }
 
     // ignoreHideFavorite 用于自己的收藏页：那里每件作品都已收藏，「隐藏已收藏」会把整页清空。
-    function sortNovel(list, ignoreHideFavorite) {
+    function sortNovel(list, ignoreHideFavorite, stats = {}, settings = g_settings, original = false) {
         updateProgress(Texts[g_language].nsort_sorting);
         // 排序
-        list.sort(function (a, b) {
+        if (!original) list.sort(function (a, b) {
             let bookmarkA = a.bookmarkCount;
             let bookmarkB = b.bookmarkCount;
             if (!bookmarkA) {
@@ -5829,82 +5764,114 @@ function PixivNS(callback) {
         // 标签与用户筛选的语义同插画漫画：标签表达式对 tags 求值，用户列表以 | 分隔。
         // 表达式与列表在遍历前处理一次，无效表达式记录警告并视为未启用。
         let tagRegex = null;
-        if (g_settings.novelHideByTag && g_settings.novelHideByTagRegex && g_settings.novelHideByTagRegex.trim() !== '') {
+        if (settings.novelHideByTag && settings.novelHideByTagRegex && settings.novelHideByTagRegex.trim() !== '') {
             try {
-                tagRegex = new RegExp(g_settings.novelHideByTagRegex);
+                tagRegex = new RegExp(settings.novelHideByTagRegex);
             } catch (err) {
-                iLog.w('Invalid novelHideByTagRegex: ' + g_settings.novelHideByTagRegex);
+                iLog.w('Invalid novelHideByTagRegex: ' + settings.novelHideByTagRegex);
             }
         }
         let hideUsers = null;
-        if (g_settings.novelHideByUser) {
-            hideUsers = String(g_settings.novelHideByUserList || '').split('|').map(function (s) {
+        if (settings.novelHideByUser) {
+            hideUsers = String(settings.novelHideByUserList || '').split('|').map(function (s) {
                 return s.trim();
             }).filter(function (s) {
                 return s !== '';
             });
         }
+        // 列表已按作品 ID 去重。每项独立命中，合计按实际移除的作品计数。
+        Object.assign(stats, { input: list.length, below: 0, tags: 0, users: 0, ai: 0, primary: 0, ignoreFavorite: ignoreHideFavorite });
         let tagFilteredCount = 0;
-        let userFilteredCount = 0;
-        // 筛选
-        let filteredList = [];
-        $.each(list, function (i, e) {
-            // 收藏量筛选
-            let bookmark = e.bookmarkCount;
-            if (!bookmark) {
-                bookmark = 0;
+        const filteredList = list.filter(e => {
+            const count = e.bookmarkCount;
+            const outside = (count || 0) < settings.novelFavFilter ||
+                (settings.novelFavMax > 0 && count >= settings.novelFavMax);
+            const tag = tagRegex && Array.isArray(e.tags) && tagRegex.test(e.tags);
+            const user = hideUsers && e.userId != null && hideUsers.indexOf(String(e.userId)) !== -1;
+            const ai = (settings.novelAiFilter || settings.novelAiOnly) &&
+                matchesAiExclusion(e.aiType, settings.novelAiFilter, settings.novelAiOnly);
+            if (ai) stats.ai++;
+            if (outside) stats.below++;
+            if (tag) tagFilteredCount++;
+            if (user) stats.users++;
+            if (outside || tag || user || ai) {
+                stats.primary++;
+                return false;
             }
-            if (bookmark < g_settings.novelFavFilter) {
-                return true;
-            }
-            // 已收藏筛选
-            if (g_settings.novelHideFavorite && e.bookmarkData && !ignoreHideFavorite) {
-                return true;
-            }
-            // 标签筛选，缺少 tags 时不命中
-            if (tagRegex && Array.isArray(e.tags) && tagRegex.test(e.tags)) {
-                tagFilteredCount++;
-                return true;
-            }
-            // 用户筛选，缺少 userId 时不命中
-            if (hideUsers && e.userId != null && hideUsers.indexOf(String(e.userId)) !== -1) {
-                userFilteredCount++;
-                return true;
-            }
-            filteredList.push(e);
+            return !(settings.novelHideFavorite && e.bookmarkData && !ignoreHideFavorite);
         });
-        if (g_settings.novelHideByTag) {
+        stats.total = list.length - filteredList.length;
+        stats.tags = tagFilteredCount;
+        if (settings.novelHideByTag) {
             iLog.i(tagFilteredCount + ' novels were hide by tag.');
         }
-        if (g_settings.novelHideByUser) {
-            iLog.i(userFilteredCount + ' novels were hide by user.');
+        if (settings.novelHideByUser) {
+            iLog.i(stats.users + ' novels were hide by user.');
         }
         return filteredList;
     }
 
-    function rearrangeNovel(list) {
-        let ul = findNovelSection();
-        if (ul == null) {
-            return;
-        }
-        let template = getNovelTemplate(ul);
-        if (template == null) {
-            return;
-        }
-        let newList = [];
-        $.each(list, function (i, novel) {
-            let e = fillTemplate(template.clone(true), novel);
-            if (e != null) {
-                newList.push(e);
+    async function renderNovelCards(list, template, isSearch, total) {
+        const fragment = document.createDocumentFragment();
+        if (list.length) {
+            const search = isSearch ? getSearchParamsWithoutPage() : null;
+            for (let i = 0; i < list.length; i++) {
+                if (i && i % 50 === 0) {
+                    updateProgress(Texts[g_language].nsort_sorting + ' ' + i + '/' + list.length);
+                    await new Promise(resolve => setTimeout(resolve, 0));
+                    if (location.href !== startUrl) throw new Error('Page changed');
+                }
+                fragment.appendChild(fillTemplate(template, list[i], search));
             }
+        } else if (total !== undefined) {
+            const empty = document.createElement(activeGrid[0].localName === 'ul' ? 'li' : 'div');
+            empty.style.cssText = 'grid-column:1/-1;width:100%;padding:32px 0;text-align:center;color:var(--charcoal-text1)';
+            empty.textContent = Texts[g_language].sort_noWork.replace('%1', total);
+            fragment.appendChild(empty);
+        }
+        return fragment;
+    }
+
+    function bindNovelCards(ul) {
+        ul.off('click.ppNovel', '.pns-like').on('click.ppNovel', '.pns-like', function () {
+            const like = $(this);
+            if (like.attr('disable')) return;
+            const id = like.attr('bookmark-id');
+            if (id) deleteBookmark(like, id);
+            else addBookmark(like, like.attr('novel-id'), 0);
+            this.blur();
         });
-        ul.empty();
-        $.each(newList, function (i, e) {
-            $(e).css('display', 'block');
-            ul.append(e);
+    }
+
+    async function groupNovels(src, first, own, key) {
+        const template = getNovelTemplate(activeGrid);
+        const search = src.kind === 'search';
+        const lookup = groupLookup('novel', src, page => getNovelAjaxUrl(key, page, isLegacyNovelSearchPage()), startUrl);
+        const source = bookmarkGroupSource(lookup, own);
+        await mountBookmarkGroups({ content: 'novel', source, grid: activeGrid[0], startPage: first,
+            pager: search ? Pages[PageType.NovelSearch].GetPageSelector() : findWorksGridCommon().pageSelector,
+            prepare(rows, profile, order) {
+                const stats = {};
+                return { rows: sortNovel(rows, true, stats, profile, order === -1), stats, details: 0 };
+            },
+            render: rows => renderNovelCards(rows, template, search),
+            bind: container => bindNovelCards($(container)),
+            ready() { loading = null; },
         });
-        hideLoading();
-        SortControls.showNovelCancel(ul);
+    }
+
+    async function rearrangeNovel(list, total, isSearch) {
+        const ul = activeGrid;
+        const fragment = await renderNovelCards(list, list.length ? getNovelTemplate(ul) : null, isSearch, total);
+        if (location.href !== startUrl || !ul[0].isConnected) throw new Error('Novel grid changed');
+        // 成功后再停掉单页筛选，避免失败时影响原卡片。
+        if (g_novelFavFilterStop) {
+            g_novelFavFilterStop();
+            g_novelFavFilterStop = null;
+        }
+        ul[0].replaceChildren(fragment);
+        bindNovelCards(ul);
+        iLog.i('Novel sort complete: ' + list.length + '/' + total);
     }
 
     function getKeyWord() {
@@ -5917,37 +5884,28 @@ function PixivNS(callback) {
     }
 
     function getCurrentPage() {
-        let match = location.search.match(/p=(\d+)/);
-        if (match) {
-            return parseInt(match[1]);
-        }
-        return 1;
+        const page = Number(new URLSearchParams(location.search).get('p'));
+        return Number.isSafeInteger(page) && page > 0 ? page : 1;
     }
 
     function showLoading() {
-        let ul = findNovelSection();
-        if (ul == null) {
-            iLog.e('Can not found novel section!');
-            return;
-        }
-
+        let ul = activeGrid;
         ul.hide().before('<div id="pp-loading" style="width:100%;text-align:center;"><img src="' + g_loadingImage + '" /><p id="pp-progress" style="text-align: center;font-size: large;font-weight: bold;padding-top: 10px;color: var(--charcoal-text1);">0%</p></div>');
+        loading = ul.prev('#pp-loading');
     }
 
     function hideLoading() {
-        let ul = findNovelSection();
-        if (ul == null) {
-            iLog.e('Can not found novel section!');
-            return;
-        }
+        loading?.remove();
+        activeGrid.show();
+    }
 
-        $('#pp-loading').remove();
-        ul.show();
+    function restore(err) {
+        hideLoading();
+        if (location.href === startUrl) showSortFailure(activeGrid, err, main);
     }
 
     function updateProgress(msg) {
-        let p = $('#pp-progress');
-        p.text(msg);
+        if (loading) loading.find('#pp-progress').text(msg);
     }
 
     function addBookmark(element, novelId, restrict) {
@@ -5973,6 +5931,7 @@ function PixivNS(callback) {
                 let bookmarkId = data.body;
                 iLog.i('Add novel bookmark success, bookmarkId is ' + bookmarkId);
                 element.attr('bookmark-id', bookmarkId);
+                notifyGroupBookmark(element, novelId, bookmarkId);
                 element.find('path:first').css('color', 'rgb(255, 64, 96)');
                 element.find('path:last').css('fill', 'rgb(255, 64, 96)');
                 element.removeAttr('disable');
@@ -6004,6 +5963,7 @@ function PixivNS(callback) {
                 }
                 iLog.i('delete novel bookmark success');
                 element.removeAttr('bookmark-id');
+                notifyGroupBookmark(element, element.attr('novel-id'), null);
                 element.find('path:first').css('color', 'rgb(31, 31, 31)');
                 element.find('path:last').css('fill', 'rgb(255, 255, 255)');
                 element.removeAttr('disable');
@@ -6017,8 +5977,8 @@ function PixivNS(callback) {
     // pagerOverride 供用户页与收藏页传入各自的分页控件，缺省时沿用小说搜索页的分页控件。
     function changePageSelector(pagerOverride) {
         let pager = pagerOverride || Pages[PageType.NovelSearch].GetPageSelector();
-        if (!pager || pager.length == 0) {
-            iLog.e('can not found page selector!');
+        if (!pager || !pager.length || pager.find('a').length < 3) {
+            iLog.d('No novel pager on this page.');
             return;
         }
         let left = pager.find('a:first').clone().attr('aria-disabled', 'false').removeAttr('hidden').addClass('pp-prevPage');
@@ -6036,12 +5996,9 @@ function PixivNS(callback) {
                 href += '&p=1';
             }
         }
-        if (page == 1) {
-            left.attr('hidden', 'hidden');
-        }
         pager.empty();
-        let lp = page - g_settings.novelPageCount;
-        left.attr('href', href.replace('?p=' + page, '?p=' + lp).replace('&p=' + page, '&p=' + lp));
+        let lp = Math.max(1, page - g_settings.novelPageCount);
+        setPageLink(left, href.replace('?p=' + page, '?p=' + lp).replace('&p=' + page, '&p=' + lp), page === 1);
         pager.append(left);
         let s = 'Previewer';
         for (let i = 0; i < s.length; ++i) {
@@ -6049,12 +6006,12 @@ function PixivNS(callback) {
             pager.append(n);
         }
         let rp = page + g_settings.novelPageCount;
-        right.attr('href', href.replace('?p=' + page, '?p=' + rp).replace('&p=' + page, '&p=' + rp));
+        setPageLink(right, href.replace('?p=' + page, '?p=' + rp).replace('&p=' + page, '&p=' + rp), reachedEnd);
         pager.append(right);
     }
 
     function listnerToKeyBoard() {
-        $(document).keydown(function (e) {
+        $(document).off('keydown.ppNovel').on('keydown.ppNovel', function (e) {
             if (g_settings.pageByKey != 1) {
                 return;
             }
@@ -6075,17 +6032,11 @@ function PixivNS(callback) {
     }
 
     /* ---------- 用户页与收藏页的小说排序 ----------
-     * 两类页面的小说卡片没有小说搜索页的 gtm-novel-searchpage 类名，层级也不同，
-     * 因此取数、模板提取与填充另行实现；筛选与排序复用 sortNovel，语义与小说搜索页一致。
-     * 小说列表接口的条目本身含 bookmarkCount，不需要插画漫画那样逐件补齐收藏数。 */
+     * 用户和收藏列表共用搜索页的渲染。列表条目已含 bookmarkCount，无需请求单件详情。 */
 
     // 2026-09-30 实测：收藏页翻页时 pixiv 请求 novels/bookmarks?offset=30&limit=30，
     // 用户页小说子标签的网格为 30 个 li。设计文档中的 24 为推测值，以实测为准。
-    const USER_NOVEL_PAGE_SIZE = 30;
-
-    function ownText(el) {
-        return $(el).contents().filter(function () { return this.nodeType === 3; }).text().trim();
-    }
+    const USER_NOVEL_PAGE_SIZE = worksPerPage('novel');
 
     // 阅读时长的显示格式，依据 2026-09-30 在中文界面下的实测：readingTime 为秒数，
     // 3131 秒显示为「52分钟」，4245 秒显示为「1小时10分钟」，即按分钟向下取整后拆分小时。
@@ -6107,146 +6058,6 @@ function PixivNS(callback) {
         return Number.isFinite(v) ? v.toLocaleString('en-US') : String(n);
     }
 
-    // 以链接地址区分卡片内的各元素，不依赖固定层级。2026-09-30 实测收藏页小说卡片含
-    // 封面链接与标题链接（均指向 /novel/show.php）、系列链接 /novel/series/、作者链接 /users/、
-    // 字数与阅读时长、心形图标与收藏数、标签列表、右下角的收藏按钮。
-    // 字数、阅读时长与收藏数没有可区分的链接，按模板卡片对应作品的已知数值定位。
-    // 任一必需元素缺失即返回 null，由调用方放弃重建，避免卡片上残留模板作品的数值。
-    function getUserListNovelTemplate(li, known) {
-        let template = $(li).clone();
-        let novelLinks = template.find('a[href*="/novel/show.php?id="]');
-        let cover = novelLinks.filter(function () { return $(this).find('img').length > 0; }).first();
-        let title = novelLinks.filter(function () {
-            return $(this).find('img').length === 0 && $(this).text().trim().length > 0;
-        }).first();
-        if (cover.length === 0 || title.length === 0) {
-            iLog.w('Novel template: cover or title link not found.');
-            return null;
-        }
-        cover.addClass('pns-link');
-        cover.find('img:first').addClass('pns-img');
-        title.addClass('pns-link pns-title');
-        template.find('a[href*="/novel/series/"]').first().addClass('pns-series');
-        template.find('a[href^="/users/"]').filter(function () { return $(this).text().trim().length > 0; }).first().addClass('pns-author');
-
-        let spans = template.find('span');
-        let countText = formatCount(known.useWordCount ? known.wordCount : known.textCount);
-        let textSpan = spans.filter(function () {
-            let t = ownText(this);
-            return t.indexOf(countText) === 0 && !/\d/.test(t.slice(countText.length));
-        }).first();
-        let readingText = formatReadingTime(known.readingTime);
-        let readingSpan = spans.filter(function () {
-            return readingText !== null && ownText(this) === readingText;
-        }).first();
-        let bookmarkSpan = spans.filter(function () { return ownText(this) === formatCount(known.bookmarkCount); }).first();
-        if (textSpan.length === 0 || bookmarkSpan.length === 0) {
-            iLog.w('Novel template: text count or bookmark count not located.');
-            return null;
-        }
-        // 阅读时长按文本定位不到时，改按位置取字数之后紧邻的 span。2026-09-30 实测两者为相邻的
-        // 兄弟元素。非中文界面下 formatReadingTime 返回 null，必然走这一分支；若不标记该元素，
-        // 模板作品自己的阅读时长会原样留在每一张重建的卡片上，而填充时只会隐藏已标记的元素。
-        if (readingSpan.length === 0) {
-            readingSpan = textSpan.nextAll('span').filter(function () {
-                return !$(this).is(bookmarkSpan) && $(this).find(bookmarkSpan).length === 0 && /\d/.test(ownText(this));
-            }).first();
-        }
-        textSpan.addClass('pns-text-count');
-        readingSpan.addClass('pns-reading-time');
-        bookmarkSpan.addClass('pns-bookmark-count');
-        // 收藏数所在的块：从收藏数向上找到第一个同时含心形图标的祖先。
-        let bookmarkDiv = bookmarkSpan.parent();
-        while (bookmarkDiv.length > 0 && bookmarkDiv.find('svg').length === 0 && !bookmarkDiv.is(template)) {
-            bookmarkDiv = bookmarkDiv.parent();
-        }
-        bookmarkDiv.addClass('pns-bookmark-div');
-
-        let tagList = template.find('a[href*="/tags/"]').first().closest('ul');
-        tagList.empty().addClass('pns-tag-list');
-
-        // 右下角的收藏按钮：不在封面链接内、不属于收藏数块的最后一个 svg。
-        let likeSvg = template.find('svg').filter(function () {
-            return $(this).closest('.pns-link').length === 0 && $(this).closest('.pns-bookmark-div').length === 0;
-        }).last();
-        if (likeSvg.length > 0) {
-            likeSvg.attr('class', (likeSvg.attr('class') || '') + ' pns-like');
-            likeSvg.find('path:first').css('color', 'rgb(31, 31, 31)');
-            likeSvg.find('path:last').css('fill', 'rgb(255, 255, 255)');
-        }
-
-        // 简介：以模板作品的简介文本定位，模板作品无简介时新卡片不显示简介。
-        if (known.description) {
-            let plain = $('<div>').html(known.description).text().trim().slice(0, 12);
-            if (plain.length > 0) {
-                template.find('*').filter(function () {
-                    return $(this).children().length === 0 && $(this).text().trim().indexOf(plain) === 0;
-                }).first().addClass('pns-desc');
-            }
-        }
-        return template;
-    }
-
-    function fillUserListNovel(template, novel) {
-        let t = template.clone();
-        t.find('.pns-link').attr('href', '/novel/show.php?id=' + novel.id);
-        t.find('.pns-img').attr('src', novel.url).removeAttr('srcset');
-        t.find('.pns-title').text(novel.title).attr('title', novel.title);
-        let series = t.find('.pns-series');
-        if (novel.seriesId) {
-            series.attr('href', '/novel/series/' + novel.seriesId).text(novel.seriesTitle || '').attr('title', novel.seriesTitle || '').show();
-        } else {
-            series.hide();
-        }
-        t.find('.pns-author').attr('href', '/users/' + novel.userId).text(novel.userName);
-        let textSpan = t.find('.pns-text-count');
-        textSpan.text(textSpan.text().replace(/[\d,]+/, formatCount(novel.useWordCount ? novel.wordCount : novel.textCount)));
-        let reading = formatReadingTime(novel.readingTime);
-        if (reading === null) {
-            t.find('.pns-reading-time').hide();
-        } else {
-            t.find('.pns-reading-time').text(reading);
-        }
-        if (!novel.bookmarkCount) {
-            t.find('.pns-bookmark-div').hide();
-        } else {
-            t.find('.pns-bookmark-count').text(formatCount(novel.bookmarkCount));
-        }
-        let tagList = t.find('.pns-tag-list');
-        $.each(novel.tags || [], function (i, tag) {
-            let tagItem = $('<span style="margin-right: 8px;"><a style="color: rgb(61, 118, 153);"></a></span>');
-            tagItem.find('a').attr('href', '/tags/' + encodeURIComponent(tag) + '/novels').text(tag);
-            if (tag == 'R-18' || tag == 'R-18G') {
-                tagItem.find('a').css({ 'color': 'rgb(255, 64, 96)', 'font-weight': 'bold' });
-            }
-            tagList.append(tagItem);
-        });
-        t.find('.pns-desc').html(novel.description || '');
-        let like = t.find('.pns-like');
-        like.attr('novel-id', novel.id);
-        if (novel.bookmarkData) {
-            like.attr('bookmark-id', novel.bookmarkData.id);
-            like.find('path:first').css('color', 'rgb(255, 64, 96)');
-            like.find('path:last').css('fill', 'rgb(255, 64, 96)');
-        }
-        like.click(function () {
-            if ($(this).attr('disable')) {
-                return;
-            }
-            let bid = $(this).attr('bookmark-id');
-            if (bid) {
-                deleteBookmark($(this), bid);
-            } else {
-                addBookmark($(this), $(this).attr('novel-id'), 0);
-            }
-            $(this).blur();
-        });
-        if (g_settings.linkBlank) {
-            t.find('a').attr('target', '_blank');
-        }
-        return t;
-    }
-
     // pages 为要取的页数，缺省取设置的统计页数。收藏数独立筛选只取当前页，传 1。
     async function collectUserListNovels(source, currentPage, pages) {
         let pageCount = pages || g_settings.novelPageCount;
@@ -6254,13 +6065,16 @@ function PixivNS(callback) {
         let collected = [];
         if (source.kind === 'bookmark') {
             for (let k = 0; k < pageCount; k++) {
+                if (location.href !== startUrl) throw new Error('Page changed');
                 updateProgress(Texts[g_language].sort_getWorks.replace('%1', k + 1).replace('%2', pageCount));
                 let offset = (currentPage - 1 + k) * USER_NOVEL_PAGE_SIZE;
                 let json = await fetchPixivListJson('/ajax/user/' + source.userId + '/novels/bookmarks?tag=' + encodeURIComponent(source.tag) +
                     '&offset=' + offset + '&limit=' + USER_NOVEL_PAGE_SIZE + '&rest=' + source.rest +
                     '&order=' + encodeURIComponent(source.order) + '&mode=' + encodeURIComponent(source.mode) + '&lang=' + lang);
-                collected = collected.concat(json.body.works || []);
-                if (offset + USER_NOVEL_PAGE_SIZE >= json.body.total) {
+                if (!Array.isArray(json.body.works)) throw new Error('Invalid novel bookmark list');
+                collected.push(...json.body.works);
+                if (!json.body.works.length || offset + USER_NOVEL_PAGE_SIZE >= json.body.total) {
+                    reachedEnd = true;
                     break;
                 }
             }
@@ -6271,11 +6085,14 @@ function PixivNS(callback) {
             let ids = Object.keys(all.body.novels || {}).sort(function (a, b) { return Number(b) - Number(a); });
             let start = (currentPage - 1) * USER_NOVEL_PAGE_SIZE;
             let pageIds = ids.slice(start, start + pageCount * USER_NOVEL_PAGE_SIZE);
+            reachedEnd = start + pageIds.length >= ids.length;
             for (let i = 0; i < pageIds.length; i += USER_NOVEL_PAGE_SIZE) {
+                if (location.href !== startUrl) throw new Error('Page changed');
                 updateProgress(Texts[g_language].sort_getWorks.replace('%1', i / USER_NOVEL_PAGE_SIZE + 1).replace('%2', Math.ceil(pageIds.length / USER_NOVEL_PAGE_SIZE)));
                 let query = pageIds.slice(i, i + USER_NOVEL_PAGE_SIZE).map(function (id) { return 'ids%5B%5D=' + id; }).join('&');
                 let json = await fetchPixivListJson('/ajax/user/' + source.userId + '/profile/novels?' + query + '&lang=' + lang);
-                collected = collected.concat(Object.values(json.body.works || {}));
+                if (!json.body.works) throw new Error('Invalid novel profile list');
+                collected.push(...Object.values(json.body.works));
             }
         }
         let seen = new Set();
@@ -6288,46 +6105,8 @@ function PixivNS(callback) {
         });
     }
 
-    function mainUserList(source, templateChecked) {
-        // 与插画漫画排序相同：标签页不可见时封面不会懒加载，等到可见后再开始。
-        if (!templateChecked && document.visibilityState === 'hidden') {
-            iLog.i('Tab is hidden, novel sorting will start when it becomes visible.');
-            let onVisible = function () {
-                if (document.visibilityState !== 'hidden') {
-                    document.removeEventListener('visibilitychange', onVisible);
-                    mainUserList(source, false);
-                }
-            };
-            document.addEventListener('visibilitychange', onVisible);
-            return;
-        }
-        let ul = findUserListNovelGrid();
-        let hasCover = ul && ul.children('li').filter(function () {
-            return $(this).find('a[href*="/novel/show.php?id="] img').length > 0;
-        }).length > 0;
-        if (!templateChecked && !hasCover) {
-            // 网格或封面尚未渲染，最多等待 10 秒。
-            let waited = 0;
-            let timer = setInterval(function () {
-                let grid = findUserListNovelGrid();
-                if (grid && grid.find('a[href*="/novel/show.php?id="] img').length > 0) {
-                    clearInterval(timer);
-                    mainUserList(source, true);
-                    return;
-                }
-                waited += 500;
-                if (waited >= 10000) {
-                    clearInterval(timer);
-                    iLog.w('No novel grid with covers after 10s, novel sorting skipped.');
-                }
-            }, 500);
-            return;
-        }
-        if (!ul) {
-            iLog.w('No novel grid on this page, novel sorting skipped.');
-            return;
-        }
-
+    function mainUserList(source) {
+        const ul = activeGrid;
         let isOwnBookmarkPage = false;
         if (source.kind === 'bookmark') {
             try {
@@ -6339,55 +6118,22 @@ function PixivNS(callback) {
         let currentPage = getCurrentPage();
         iLog.i('Novel sort source: ' + JSON.stringify(source) + ', page ' + currentPage + '.');
 
-        ul.hide().before('<div id="pp-loading" style="width:100%;text-align:center;"><img src="' + g_loadingImage + '" /><p id="pp-progress" style="text-align: center;font-size: large;font-weight: bold;padding-top: 10px;color: var(--charcoal-text1);">0%</p></div>');
+        showLoading();
         SortControls.attachStop('novel');
-        let restore = function (reason) {
-            iLog.e('Novel sort aborted: ' + reason);
-            $('#pp-loading').remove();
-            ul.show();
-        };
-
-        collectUserListNovels(source, currentPage).then(function (list) {
-            iLog.i('Collected ' + list.length + ' novels.');
-            // 模板取当前网格中数据已知的卡片，优先选含系列、简介与收藏数的，使这些字段都能被定位。
-            let byId = {};
-            list.forEach(function (n) { byId[String(n.id)] = n; });
-            let candidates = ul.children('li').toArray().map(function (li) {
-                let a = $(li).find('a[href*="/novel/show.php?id="]').first();
-                let m = (a.attr('href') || '').match(/id=(\d+)/);
-                return { li: li, novel: m ? byId[m[1]] : null };
-            }).filter(function (c) {
-                return c.novel && $(c.li).find('a[href*="/novel/show.php?id="] img').length > 0;
-            });
-            candidates.sort(function (a, b) {
-                let score = function (c) { return (c.novel.seriesId ? 4 : 0) + (c.novel.description ? 2 : 0) + (c.novel.bookmarkCount ? 1 : 0); };
-                return score(b) - score(a);
-            });
-            let template = null;
-            for (let i = 0; i < candidates.length && template == null; i++) {
-                template = getUserListNovelTemplate(candidates[i].li, candidates[i].novel);
-            }
-            if (template == null) {
-                restore('no usable novel card template');
-                return;
-            }
-            let sorted = sortNovel(list, isOwnBookmarkPage);
-            iLog.i(sorted.length + ' novels after filtering.');
-            ul.empty();
-            $.each(sorted, function (i, novel) {
-                ul.append(fillUserListNovel(template, novel).css('display', ''));
-            });
-            $('#pp-loading').remove();
-            ul.show();
-            SortControls.showNovelCancel(ul);
-            let pager = $(findWorksGridCommon().pageSelector);
-            if (pager.length > 0) {
-                changePageSelector(pager);
-            }
+        if (g_settings.bookmarkGroups) {
+            groupNovels(source, currentPage, isOwnBookmarkPage).catch(restore);
+            return;
+        }
+        collectUserListNovels(source, currentPage).then(async function (list) {
+            if (location.href !== startUrl) throw new Error('Page changed');
+            const stats = {};
+            await rearrangeNovel(sortNovel(list, isOwnBookmarkPage, stats), list.length, false);
+            hideLoading();
+            SortControls.showNovelCancel(ul, stats);
+            const pager = $(findWorksGridCommon().pageSelector);
+            if (pager.length > 0) changePageSelector(pager);
             listnerToKeyBoard();
-        }).catch(function (err) {
-            restore('failed to collect novels: ' + err);
-        });
+        }).catch(restore);
     }
 
     /* ---------- 收藏数独立筛选（分组未启用排序） ----------
@@ -6408,7 +6154,7 @@ function PixivNS(callback) {
         return threshold > 0 ? threshold : 0;
     }
 
-    // 与 findNovelSection、findUserListNovelGrid 的定位相同，但找不到时不记录错误，供轮询使用。
+    // 供排序与单页筛选共用。
     function findFilterGrid(isSearch) {
         if (!isSearch) {
             return findUserListNovelGrid();
@@ -6421,12 +6167,13 @@ function PixivNS(callback) {
         return ul.length === 0 ? null : ul;
     }
 
-    function filterOnly() {
-        if (novelFilterThreshold() <= 0) {
+    function filterOnly(exclude) {
+        if (!g_settings || g_settings.enableNovelSort || (!exclude && novelFilterThreshold() <= 0 && !(g_settings.novelFavMax > 0))) {
             return;
         }
         let isSearch = g_pageType == PageType.NovelSearch;
         let source = isSearch ? null : getNovelSortSource();
+        if (!isSearch && !source) return;
         let keyWord = isSearch ? getKeyWord() : '';
         if (isSearch && keyWord.length == 0) {
             iLog.w('Novel bookmark count filter: key word not found, skipped.');
@@ -6436,9 +6183,14 @@ function PixivNS(callback) {
         if (g_novelFavFilterStop) {
             g_novelFavFilterStop();
         }
+        const settings = g_settings;
+        settings.pageAiFilter = settings.novelAiFilter || settings.novelAiOnly;
+        settings.pageFilterState = 'loading';
         let stopped = false;
         let timer = null;
         let counts = {};
+        const excluded = new Map();
+        settings.pageFilterMatches = new WeakMap();
         g_novelFavFilterStop = function () {
             stopped = true;
             if (timer) {
@@ -6458,7 +6210,12 @@ function PixivNS(callback) {
             grid.children().each(function () {
                 let m = ($(this).find('a[href*="/novel/show.php?id="]').first().attr('href') || '').match(/id=(\d+)/);
                 let count = m ? counts[m[1]] : undefined;
-                setFavHidden(this, threshold > 0 && count !== undefined && count < threshold);
+                const match = m && excluded.get(m[1]);
+                const below = (threshold > 0 && count !== undefined && count < threshold) ||
+                    (settings.novelFavMax > 0 && count >= settings.novelFavMax);
+                const hide = below || !!match;
+                if (hide) settings.pageFilterMatches.set(this, { id: m[1], below, ...match });
+                setFavHidden(this, hide);
             });
         };
 
@@ -6470,14 +6227,17 @@ function PixivNS(callback) {
                     return;
                 }
                 (list || []).forEach(function (n) {
+                    if (n && n.id != null && exclude) excluded.set(String(n.id), exclude(n));
                     if (n && n.id != null && typeof n.bookmarkCount === 'number') {
                         counts[String(n.id)] = n.bookmarkCount;
                     }
                 });
-                iLog.i('Novel bookmark count filter: ' + Object.keys(counts).length + ' counts, hiding works with fewer than ' + novelFilterThreshold() + ' bookmarks.');
+                iLog.i('Novel bookmark count filter: ' + Object.keys(counts).length + ' counts.');
                 reconcile();
+                settings.pageFilterState = 'ready';
                 timer = setInterval(reconcile, 1000);
             }).catch(function (err) {
+                if (!stopped) settings.pageFilterState = 'failed';
                 iLog.w('Novel bookmark count filter: failed to load the list, no work is hidden: ' + err);
             });
         };
@@ -6496,19 +6256,32 @@ function PixivNS(callback) {
             if (waited >= 10000) {
                 clearInterval(timer);
                 timer = null;
+                settings.pageFilterState = 'failed';
                 iLog.w('No novel grid after 10s, bookmark count filter skipped.');
             }
         }, 500);
     }
 
-    function main() {
+    function main(waited = 0) {
+        if (location.href !== startUrl || $('#pp-loading').length) return;
+        const isSearch = g_pageType == PageType.NovelSearch;
+        activeGrid = findFilterGrid(isSearch);
+        if (!activeGrid?.find('a[href*="/novel/show.php?id="]').length) {
+            if (waited < 10000) setTimeout(() => main(waited + 500), 500);
+            else iLog.w('No novel grid after 10s, sorting skipped.');
+            return;
+        }
+        $('#pp-sort-failure').remove();
+        reachedEnd = false;
+        const pages = Number(g_settings.novelPageCount);
+        g_settings.novelPageCount = Number.isSafeInteger(pages) && pages > 0 ? pages : 3;
         if (g_pageType == PageType.MemberNovel || g_pageType == PageType.BookMarkNovel) {
             let source = getNovelSortSource();
             if (source == null) {
                 iLog.w('Novel sorting is not supported on this page.');
                 return;
             }
-            mainUserList(source, false);
+            mainUserList(source);
             return;
         }
         let keyWord = getKeyWord();
@@ -6529,17 +6302,62 @@ function PixivNS(callback) {
 
         showLoading();
         SortControls.attachStop('novel');
-        changePageSelector();
-        listnerToKeyBoard();
-        getNovelByPage(keyWord, currentPage, currentPage + g_settings.novelPageCount).then(function (novelList) {
-            rearrangeNovel(sortNovel(novelList));
-        });
+        if (g_settings.bookmarkGroups) {
+            groupNovels({kind: 'search'}, currentPage, false, keyWord).catch(restore);
+            return;
+        }
+        getNovelByPage(keyWord, currentPage, currentPage + g_settings.novelPageCount).then(async function (list) {
+            if (location.href !== startUrl) throw new Error('Page changed');
+            const stats = {};
+            await rearrangeNovel(sortNovel(list, false, stats), list.length, true);
+            const ul = activeGrid;
+            hideLoading();
+            SortControls.showNovelCancel(ul, stats);
+            changePageSelector();
+            listnerToKeyBoard();
+        }).catch(restore);
     }
 
-    (callback && callback.filterOnly) ? filterOnly() : main();
+    if (callback && callback.filterOnly) filterOnly(makePageExclusion(g_settings, true));
+    else main();
 }
 /* ---------------------------------------- 收藏数独立筛选的隐藏约定 ---------------------------------------- */
-// 未启用排序时，按收藏数设定值隐藏当前页的卡片。插画漫画由下方 BookmarkCountBadge 驱动，小说由 PixivNS 的 filterOnly 驱动，
+// 排序和单页筛选共用标签、用户规则。作品列表的 tags 为字符串数组，插画详情为 tags.tags 对象数组。
+// 每次启动仅编译一次。未取得标签或作者信息时，不根据缺失字段隐藏作品。
+function makePageExclusion(settings, novel) {
+    const pattern = novel ? settings.novelHideByTagRegex : settings.hideByTagRegex;
+    let regex = null;
+    if ((novel ? settings.novelHideByTag : settings.hideByTag) && String(pattern || '').trim()) {
+        try {
+            regex = new RegExp(pattern);
+        } catch (err) {
+            iLog.w('Invalid tag expression, ignoring tag filter.');
+        }
+    }
+    const ids = (novel ? settings.novelHideByUser : settings.hideByUser) &&
+        (novel ? settings.novelHideByUserList : settings.hideByUserList);
+    const users = new Set(String(ids || '').split('|').map(id => id.trim()).filter(Boolean));
+    const hideAi = novel ? settings.novelAiFilter : settings.aiFilter;
+    const onlyAi = novel ? settings.novelAiOnly : settings.aiOnly;
+    if (!regex && !users.size && !hideAi && !onlyAi) return null;
+    return work => {
+        // 各规则独立计数，同一作品可以同时命中标签和用户。
+        const user = work.userId != null && users.has(String(work.userId));
+        const tags = Array.isArray(work.tags) ? work.tags : work.tags?.tags;
+        const tag = !!regex && Array.isArray(tags) &&
+            regex.test(tags.map(t => typeof t === 'string' ? t : t?.tag).filter(Boolean).join(','));
+        const ai = matchesAiExclusion(work.aiType, hideAi, onlyAi);
+        return tag || user || ai ? { tag, user, ai } : null;
+    };
+}
+
+// Pixiv 的 aiType 为 2 时表示 AI 生成，0 为未标注。仅显示 AI 时只保留明确标注的作品。
+function matchesAiExclusion(aiType, hideAi, onlyAi) {
+    const generated = Number(aiType) === 2;
+    return hideAi ? generated : !!onlyAi && !generated;
+}
+
+// 未启用排序时，按收藏数、标签与作者及 AI 条件隐藏当前页卡片。插画漫画由 BookmarkCountBadge 驱动，小说由 PixivNS 驱动。
 // 两者共用这里的隐藏约定：不删除节点（节点由 pixiv 的 React 管理，脚本其余代码也按节点索引卡片），
 // 只对卡片根设置内联 display: none !important，并记录标记属性与原有的内联 display 值，取消隐藏时还原。
 // 2026-10-19 在插画漫画搜索页与用户页、小说搜索页实测，该内联样式经 5 秒与滚动后仍在，见任务研究记录。
@@ -6610,7 +6428,7 @@ let BookmarkCountBadge = (function () {
     let ttlSeconds = 0;
     // 每次启动递增。站内跳转后丢弃上一个页面的在途结果，避免把旧页面的计数写到新页面。
     let runId = 0;
-    // 本次启动时徽章与筛选各自是否生效。二者任一为真即取数。
+    // filterOn 为 false 或本页规则及判定结果。作者和标签信息不进入跨页收藏数缓存。
     let badgeOn = false;
     let filterOn = false;
     let rootWarned = false;
@@ -6725,9 +6543,18 @@ let BookmarkCountBadge = (function () {
             return;
         }
         let threshold = filterThreshold();
-        let entry = cache[$(control).attr('illustId')];
+        const id = $(control).attr('illustId');
+        let entry = cache[id];
         let known = !!entry && typeof entry[0] === 'number';
-        setFavHidden(root, threshold > 0 && known && entry[0] < threshold);
+        const excluded = filterOn.exclude && filterOn.decisions.get(id);
+        const below = (threshold > 0 && known && entry[0] < threshold) ||
+            (known && g_settings.favMax > 0 && entry[0] >= g_settings.favMax);
+        const hide = below || !!excluded;
+        if (hide) {
+            if (!g_settings.pageFilterMatches) g_settings.pageFilterMatches = new WeakMap();
+            g_settings.pageFilterMatches.set(root, { id, below, ...excluded });
+        }
+        setFavHidden(root, hide);
     }
 
     function applyFilterById(id) {
@@ -6813,35 +6640,35 @@ let BookmarkCountBadge = (function () {
             let item = queue.shift();
             let reqRun = runId;
             active++;
-            fetch('/ajax/illust/' + item.id, { credentials: 'omit' }).then(function (response) {
-                if (response.ok) {
-                    return response.json();
-                }
-                throw { retry: response.status === 429 || response.status >= 500, status: response.status, retryAfter: parseInt(response.headers.get('retry-after'), 10) };
-            }).then(function (json) {
+            fetchSortJson('/ajax/illust/' + item.id, 'omit').then(function (json) {
                 if (reqRun !== runId) {
                     return;
                 }
                 if (!json || json.error || !json.body) {
                     throw { retry: false, status: 'api error' };
                 }
+                if (filterOn.exclude) filterOn.decisions.set(item.id, filterOn.exclude(json.body));
                 let count = json.body.bookmarkCount;
-                cache[item.id] = [count, Math.floor(Date.now() / 1000)];
-                cacheDirty = true;
+                if (Number.isFinite(count)) {
+                    cache[item.id] = [count, Math.floor(Date.now() / 1000)];
+                    cacheDirty = true;
+                    injectAll(item.id, count);
+                } else {
+                    failed.add(item.id);
+                }
                 pending.delete(item.id);
-                injectAll(item.id, count);
                 applyFilterById(item.id);
             }).catch(function (err) {
                 if (reqRun !== runId) {
                     return;
                 }
                 // 连接被关闭时 fetch 以 TypeError reject，与 429 同属可恢复的瞬时故障。
-                let retry = err instanceof TypeError || (err && err.retry);
-                if (retry && item.attempt < MAX_ATTEMPTS) {
+                const retry = err instanceof TypeError || err.status === 429 || err.status >= 500;
+                const delay = sortRetryDelay(err.retryAfter, 800 * Math.pow(2, item.attempt - 1));
+                if (retry && delay <= 15000 && item.attempt < MAX_ATTEMPTS) {
                     if (err && err.status === 429) {
                         concurrency = Math.max(MIN_CONCURRENCY, Math.floor(concurrency / 2));
                     }
-                    let delay = err && err.retryAfter > 0 ? err.retryAfter * 1000 : 800 * Math.pow(2, item.attempt - 1);
                     throttleUntil = Math.max(throttleUntil, Date.now() + delay + Math.floor(Math.random() * 300));
                     item.attempt++;
                     queue.push(item);
@@ -6877,18 +6704,19 @@ let BookmarkCountBadge = (function () {
         if (!g_settings.enablePreview && Pages[g_pageType].HasAutoLoad) {
             Pages[g_pageType].ProcessPageElements();
         }
-        $('.pp-control[illustId]').not('.pp-bc-done').each(function () {
+        const controls = $('.pp-control[illustId]');
+        (filterOn.exclude ? controls : controls.not('.pp-bc-done')).each(function () {
             let id = $(this).attr('illustId');
             if (!id || id === '0' || failed.has(id)) {
                 return;
             }
+            const needDetails = filterOn.exclude && !filterOn.decisions.has(id);
             if (hasBadge(this)) {
                 $(this).addClass('pp-bc-done');
-                return;
-            }
-            if (cache[id]) {
+                if (!needDetails || isSortRebuilt(this)) return;
+            } else if (cache[id]) {
                 inject(this, cache[id][0]);
-                return;
+                if (!needDetails) return;
             }
             if (!pending.has(id)) {
                 pending.add(id);
@@ -6896,6 +6724,7 @@ let BookmarkCountBadge = (function () {
             }
         });
         // 徽章关闭时没有卡片会被标记完成，上面的循环每轮遍历全部卡片，一页至多 60 件，开销可忽略。
+        if (filterOn) g_settings.pageFilterState = pending.size ? 'loading' : failed.size ? 'failed' : 'ready';
         reconcileFilter();
         pump();
     }
@@ -6919,19 +6748,25 @@ let BookmarkCountBadge = (function () {
 
     function start() {
         stop();
-        if (!g_settings) {
+        if (!g_settings || g_settings.bookmarkGroups) {
             return;
         }
         badgeOn = !!g_settings.enableBookmarkCountBadge && whitelisted();
-        filterOn = filterThreshold() > 0;
+        const supported = !g_settings.enableSort &&
+            [PageType.Search, PageType.Member, PageType.BookMarkArtwork].includes(g_pageType) &&
+            getIllustSortSource(location.href) != null;
+        const exclude = supported && makePageExclusion(g_settings, false);
+        const hasFilters = supported && (filterThreshold() > 0 || g_settings.favMax > 0 || exclude);
+        filterOn = hasFilters ? { exclude, decisions: new Map() } : false;
         if (!badgeOn && !filterOn) {
             return;
         }
         if (filterOn) {
-            iLog.i('Bookmark count filter without sorting: hiding works with fewer than ' + filterThreshold() + ' bookmarks on the current page.');
+            g_settings.pageAiFilter = g_settings.aiFilter || g_settings.aiOnly;
+            iLog.i('Current-page filters: bookmarks [' + filterThreshold() + ', ' + (g_settings.favMax || '∞') + '), other conditions ' + !!exclude + '.');
         }
         ttlSeconds = g_settings.bookmarkCountCacheHours * 3600;
-        concurrency = g_maxXhr > 0 ? g_maxXhr : 64;
+        concurrency = g_maxXhr > 0 ? Math.min(64, g_maxXhr) : 64;
         loadCache();
         timer = setInterval(tick, TICK_MS);
         tick();
@@ -6979,6 +6814,509 @@ function findUserListNovelGrid() {
     return best ? $(best) : null;
 }
 
+function artworkSorter(works, settings, isOwnBookmarkPage, following) {
+    // 筛选已关注画师作品
+    async function filterByUser() {
+        if (!settings.hideFollowed || !works.length) return;
+        const members = new Set((await following()).map(String));
+        const count = works.length;
+        works = works.filter(work => !members.has(String(work.userId)));
+        iLog.i((count - works.length) + ' works were hide by followed user.');
+    }
+
+    // 排序和筛选
+    // sortType: 0：收藏（喜欢）；1：点赞；2：查看
+    // 首次重建时统计完整批次。切换排序方式只重排保留的作品，不能再筛一次或覆盖原统计。
+    let sortedStats;
+    let filterAndSort = async function (sortType = 0) {
+        if (!sortedStats) {
+            const exclude = makePageExclusion(settings, false);
+            const stats = { input: works.length, below: 0, tags: 0, users: 0, ai: 0, primary: 0,
+                ignoreFavorite: isOwnBookmarkPage, unavailable: 0 };
+            const less = settings.hideCountLessThan;
+            const more = settings.hideCountMoreThan;
+            works = works.filter(work => {
+                const count = work.bookmarkCount;
+                const outside = !work.bookmarkCountUnavailable && Number.isFinite(count) &&
+                    (count < settings.favFilter || (settings.favMax > 0 && count >= settings.favMax));
+                const match = exclude && exclude(work);
+                if (work.bookmarkCountUnavailable) stats.unavailable++;
+                if (outside) stats.below++;
+                if (match?.tag) stats.tags++;
+                if (match?.user) stats.users++;
+                if (match?.ai) stats.ai++;
+                if (outside || match) {
+                    stats.primary++;
+                    return false;
+                }
+                if (settings.hideFavorite && work.bookmarkData && !isOwnBookmarkPage) return false;
+                const pages = work.pageCount || 1;
+                return !(less >= 0 && more >= 0 && ((less > 0 && pages < less) || (more > 0 && pages > more)));
+            });
+            await filterByUser();
+            stats.total = stats.input - works.length;
+            sortedStats = stats;
+            iLog.i(stats.below + ' works were hide by bookmark count.');
+            iLog.i(stats.tags + ' works were hide by tag.');
+            iLog.i(stats.users + ' works were hide by user.');
+            iLog.i('Artwork sort complete: ' + works.length + '/' + stats.input);
+            if (stats.unavailable) iLog.w(stats.unavailable + ' works excluded from the bookmark count filter.');
+        }
+        sortedStats.sortType = sortType;
+        const metric = ['bookmarkCount', 'likeCount', 'viewCount'][sortType];
+        if (sortType !== -1) works.sort((a, b) => (b[metric] || 0) - (a[metric] || 0));
+        iLog.i('Sort complete.');
+    };
+
+    return async function sort(order) {
+        await filterAndSort(order);
+        return { rows: works, stats: sortedStats };
+    };
+}
+
+// 收藏分组只持久化开关和筛选偏好。作品、详情与收藏状态只在当前页面内复用。
+function groupLabels() {
+    const rows = [
+        ['收藏分组','取消分组','未收藏','已收藏','原顺序','上一批','下一批','该组暂无作品','加载失败，点击重试','按收藏数排序','加载中…','放弃尚未应用的更改并继续？'],
+        ['Group by bookmark','Ungroup','Not bookmarked','Bookmarked','Original order','Previous','Next','No works in this group','Failed · Retry','By bookmarks','Loading…','Discard unapplied changes?'],
+        ['По закладкам','Разгруппировать','Без закладки','В закладках','Исходный порядок','Назад','Далее','Нет работ','Ошибка · Повторить','По закладкам','Загрузка…','Отменить несохранённые изменения?'],
+        ['ブックマークで分類','分類を解除','未ブックマーク','ブックマーク済み','元の順序','前へ','次へ','作品がありません','取得失敗・再試行','ブックマーク数順','読み込み中…','未適用の変更を破棄しますか？'],
+    ];
+    const [enable, disable, unsaved, saved, original, prev, next, empty, retry, bookmarks, loading, discard] = rows[g_language] || rows[1];
+    return { enable, disable, unsaved, saved, original, prev, next, empty, retry, bookmarks, loading, discard };
+}
+
+function bookmarkGroupKey(content, page) {
+    return 'pp-bookmark-groups-' + content + '-' + page;
+}
+
+function groupingEnabled(content, page) {
+    try { return localStorage.getItem(bookmarkGroupKey(content, page)) === '1'; }
+    catch (err) { return false; }
+}
+
+function toggleBookmarkGroups(content, page, enable, sorted) {
+    try {
+        localStorage.setItem(bookmarkGroupKey(content, page), enable ? '1' : '0');
+    } catch (err) {
+        iLog.w('Cannot save bookmark grouping preference.');
+        return;
+    }
+    if (enable && sorted) rememberSortedView(content, sorted, location.href);
+    location.reload();
+}
+
+function groupNeedsCounts(profile, order) {
+    return order !== -1 || profile.favFilter > 0 || profile.favMax > 0;
+}
+
+// 按原始页与年龄条件共享列表，失败后可重试。按作品 ID 去重，保留已补充的数值。
+function bookmarkGroupSource(fetchPage, ownBookmarks) {
+    const pages = new Map();
+    const records = new Map();
+    async function load(first, count, mode, progress) {
+        const rows = new Map();
+        let end = false;
+        let last = first;
+        for (let offset = 0; offset < count; offset++) {
+            last = first + offset;
+            const key = mode + '/' + last;
+            if (!pages.has(key)) {
+                progress(offset + 1, count);
+                const request = fetchPage(last, mode).catch(error => {
+                    pages.delete(key);
+                    throw error;
+                });
+                pages.set(key, request);
+            }
+            const result = await pages.get(key);
+            for (const work of result.rows) {
+                if (!work?.id || work.isMasked) continue;
+                const id = String(work.id);
+                if (!records.has(id)) records.set(id, work);
+                rows.set(id, records.get(id));
+            }
+            end = result.end || !result.rows.length;
+            if (end) break;
+        }
+        return { works: [...rows.values()], end, last };
+    }
+    function select(works, saved) {
+        return works.filter(work => (ownBookmarks || !!work.bookmarkData) === saved);
+    }
+    return { load, select, records };
+}
+
+async function loadGroupDetails(rows, fetchDetail, concurrency, progress) {
+    const missing = rows.filter(row => !row.ppDetailsLoaded && (!Number.isFinite(row.bookmarkCount) ||
+        !Number.isFinite(row.likeCount) || !Number.isFinite(row.viewCount)));
+    for (let i = 0; i < missing.length; ) {
+        progress(i, missing.length);
+        const batch = missing.slice(i, i + concurrency());
+        let failed = 0;
+        await Promise.all(batch.map(async work => {
+            try {
+                const json = await fetchDetail(work.id);
+                const body = json?.body;
+                if (json?.error || !Number.isFinite(body?.bookmarkCount)) throw new Error('Missing count');
+                work.bookmarkCount = body.bookmarkCount;
+                work.likeCount = body.likeCount;
+                work.viewCount = body.viewCount;
+                work.ppDetailsLoaded = true;
+                work.bookmarkCountUnavailable = false;
+            } catch (err) {
+                work.bookmarkCountUnavailable = true;
+                failed++;
+            }
+        }));
+        i += batch.length;
+        if (failed === batch.length && (i < missing.length || i === batch.length)) throw new Error('Artwork details unavailable');
+    }
+    return missing.length;
+}
+
+function bookmarkGroupProfile(content, page, saved, base) {
+    const novel = content === 'novel';
+    const profile = { ...base, hideFavorite: false, novelHideFavorite: false };
+    const key = bookmarkGroupKey(content, page) + (saved ? '-saved' : '-new');
+    const field = suffix => novel ? 'novel' + suffix : suffix[0].toLowerCase() + suffix.slice(1);
+    const names = ['PageCount','FavFilter','FavMax','HideByTag','HideByTagRegex','HideByUser','HideByUserList','AiFilter','AiOnly'];
+    if (saved) {
+        for (const name of ['FavFilter','FavMax','HideByTag','HideByUser','AiFilter','AiOnly']) {
+            profile[field(name)] = name.startsWith('Fav') ? 0 : false;
+        }
+    }
+    let order = saved ? -1 : (novel ? 0 : g_settings.resumeSortType || 0);
+    try {
+        const prior = JSON.parse(localStorage.getItem(key) || 'null');
+        if (prior) {
+            if ((novel ? [-1, 0] : [-1, 0, 1, 2]).includes(prior.order)) order = prior.order;
+            for (const name of names) {
+                const value = prior[field(name)];
+                if (['PageCount','FavFilter','FavMax'].includes(name)) {
+                    if (Number.isSafeInteger(value) && value >= 0) profile[field(name)] = value;
+                } else if (['HideByTagRegex','HideByUserList'].includes(name)) {
+                    if (typeof value === 'string') profile[field(name)] = value;
+                } else if (typeof value === 'boolean') profile[field(name)] = value;
+            }
+        }
+    } catch (err) { iLog.w('Cannot read bookmark group preferences.'); }
+    if (!Number.isSafeInteger(profile[field('PageCount')]) || profile[field('PageCount')] < 1) profile[field('PageCount')] = 3;
+    function edit(current, values) {
+        const next = { ...current };
+        for (const name of names) {
+            if (!(name in values)) continue;
+            next[field(name)] = ['PageCount','FavFilter','FavMax'].includes(name) ? Number(values[name]) : values[name];
+        }
+        return next;
+    }
+    function save(current, order) {
+        const data = { order };
+        for (const name of names) data[field(name)] = current[field(name)];
+        try { localStorage.setItem(key, JSON.stringify(data)); }
+        catch (err) { iLog.w('Cannot persist bookmark group preferences.'); }
+    }
+    return { profile, order, edit, save, pageKey: field('PageCount') };
+}
+
+function groupButton(text, action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = text;
+    button.className = 'pp-group-button';
+    button.addEventListener('click', action);
+    return button;
+}
+
+// 分组只读自己的页范围。年龄作为分组筛选时只改请求，避免刷新另一组。
+function groupListUrl(url, mode) {
+    const target = new URL(url, location.origin);
+    target.searchParams.set('mode', mode);
+    return target.href;
+}
+
+function groupLookup(content, src, fetchSearch, pageUrl) {
+    const novel = content === 'novel';
+    const size = worksPerPage(content, src.kind === 'search' ? 'Search' : 'Member');
+    let ids;
+    return async function fetchGroupPage(page, mode) {
+        if (location.href !== pageUrl) throw new Error('Page changed');
+        if (src.kind === 'search') {
+            const json = await fetchPixivListJson(groupListUrl(fetchSearch(page), mode));
+            const list = novel ? json.body.novel : json.body.illustManga || json.body.manga || json.body.illust;
+            if (!Array.isArray(list?.data)) throw new Error('Invalid search list');
+            return { rows: list.data, end: list.total > 0 && page * size >= list.total };
+        }
+        const root = '/ajax/user/' + src.userId;
+        const lang = (document.documentElement.lang || 'zh').split('-')[0];
+        const offset = (page - 1) * size;
+        if (src.kind === 'user') {
+            if (!ids) {
+                const { body } = await fetchPixivListJson(root + '/profile/all?lang=' + lang);
+                const categories = novel ? ['novels'] : src.categories;
+                ids = categories.flatMap(key => Object.keys(body[key] || {})).sort((a,b) => Number(b) - Number(a));
+            }
+            const batch = ids.slice(offset, offset + size);
+            if (!batch.length) return { rows: [], end: true };
+            const params = new URLSearchParams({lang});
+            for (const id of batch) params.append('ids[]', id);
+            if (!novel) {
+                params.set('work_category','illustManga');
+                params.set('is_first_page','0');
+            }
+            if (location.href !== pageUrl) throw new Error('Page changed');
+            const { body } = await fetchPixivListJson(root + '/profile/' + (novel ? 'novels' : 'illusts') + '?' + params);
+            if (!body.works) throw new Error('Invalid profile list');
+            return { rows: batch.map(id => body.works[id]).filter(Boolean), end: offset + size >= ids.length };
+        }
+        const params = new URLSearchParams({offset, limit: size, lang, tag: src.tag || ''});
+        let endpoint;
+        if (src.kind === 'userTag') {
+            endpoint = src.endpoint + '/tag';
+            params.set('sensitiveFilterMode', 'userSetting');
+        } else {
+            endpoint = (novel ? 'novels' : 'illusts') + '/bookmarks';
+            params.set('rest', src.rest);
+            params.set('order', src.order);
+            params.set('mode', src.mode);
+        }
+        const { body } = await fetchPixivListJson(root + '/' + endpoint + '?' + params);
+        if (!Array.isArray(body.works)) throw new Error('Invalid list');
+        return { rows: body.works, end: offset + size >= body.total };
+    };
+}
+
+function groupedContent(settings) {
+    const novel = [PageType.NovelSearch, PageType.MemberNovel, PageType.BookMarkNovel].includes(g_pageType);
+    if (novel ? g_pageType !== PageType.NovelSearch && !getNovelSortSource() : !getIllustSortSource(location.href)) return;
+    const content = novel ? 'novel' : 'illust';
+    if (!groupingEnabled(content, getSortProfilePage(content))) return;
+    settings.bookmarkGroups = true;
+    if (novel) settings.enableNovelSort = true;
+    else settings.enableSort = true;
+}
+
+function mountGroupJumps(host, labels) {
+    const nav = document.createElement('div');
+    nav.id = 'pp-group-jumps';
+    nav.setAttribute('role', 'navigation');
+    nav.setAttribute('aria-label', labels.enable);
+    for (const [name, arrow, text] of [['new', '↑', labels.unsaved], ['saved', '↓', labels.saved]]) {
+        const target = host.querySelector('[data-group="' + name + '"]');
+        target.id = 'pp-group-' + name;
+        const label = text + (g_language === 0 ? '区' : '');
+        const jump = groupButton(arrow + ' ' + label, () => {
+            target.scrollIntoView({ block: 'start', behavior: 'instant' });
+            target.querySelector('h3').focus({ preventScroll: true });
+        });
+        jump.setAttribute('aria-controls', target.id);
+        jump.title = g_language === 0 ? '跳转到' + label : label;
+        nav.appendChild(jump);
+    }
+    document.body.appendChild(nav);
+}
+
+function installGroupStyle() {
+    if (document.getElementById('pp-group-style')) return;
+    const style = document.createElement('style');
+    style.id = 'pp-group-style';
+    style.textContent = [
+        '#pp-bookmark-groups{box-sizing:border-box;min-width:0;width:100%;color:var(--charcoal-text1)}',
+        '.pp-bookmark-group{scroll-margin-top:90px;margin:0 auto 28px;min-width:0}',
+        '.pp-bookmark-group+.pp-bookmark-group{border-top:2px solid var(--charcoal-text3);padding-top:22px}',
+        '.pp-bookmark-group h3{font-size:19px;line-height:1.4;margin:0 0 12px;color:var(--charcoal-text1)}',
+        '.pp-group-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;color:var(--charcoal-text1);margin-bottom:12px}',
+        '.pp-group-controls [data-pp-control="pp-sort-pages"]{margin-left:0!important}',
+        '.pp-group-button{border:1px solid var(--charcoal-text3);background:var(--charcoal-surface1);color:var(--charcoal-text1);padding:8px 12px;font:inherit;cursor:pointer;border-radius:6px;white-space:nowrap}',
+        '.pp-group-button:hover{border-color:#007460}',
+        '.pp-group-button[aria-pressed=true]{background:#007460;color:white;border-color:#007460}',
+        '.pp-group-button:disabled{opacity:.55;cursor:default}',
+        '.pp-bookmark-group[aria-busy=true] .pp-group-controls{opacity:.65}',
+        '.pp-group-note:not(:empty){padding:14px 0;color:var(--charcoal-text1)}',
+        '.pp-group-grid.pp-sorted-grid>li{display:list-item!important}',
+        '#pp-group-jumps{position:fixed;bottom:48px;right:18px;z-index:10000;display:flex;flex-direction:column;gap:5px}',
+        '#pp-group-jumps button{border-radius:18px;background:#262932;color:#fff;border:1px solid #767985;box-shadow:0 2px 5px #0003;font-weight:600;font-size:13px;min-height:34px}',
+        '#pp-group-jumps button:hover,#pp-group-jumps button:focus-visible{background:#007460}',
+        '@media(max-height:440px){#pp-group-jumps{bottom:6px;flex-direction:row}}',
+    ].join('');
+    document.head.appendChild(style);
+}
+
+// 两套面板按组提交。仅在新卡片准备好后替换当前组，另一组的 DOM 和输入均保留。
+async function mountBookmarkGroups(options) {
+    const { content, grid, source, render, startPage, prepare } = options;
+    const page = getSortProfilePage(content);
+    const labels = groupLabels();
+    const T = Texts[g_language];
+    installGroupStyle();
+    const url = location.href;
+    const host = document.createElement('div');
+    host.id = 'pp-bookmark-groups';
+    const panels = [];
+    const initialMode = new URL(url).searchParams.get('mode') || 'all';
+    const base = readSortProfile(content, page);
+    let mounted = false;
+    const current = () => location.href === url && grid.isConnected && (!mounted || host.isConnected);
+    function ungroup() {
+        if (panels.some(item => item.dirty()) && !window.confirm(labels.discard)) return;
+        toggleBookmarkGroups(content, page, false);
+    }
+    function panel(saved) {
+        const preferences = bookmarkGroupProfile(content, page, saved, base);
+        const root = document.createElement('div');
+        root.className = 'pp-bookmark-group';
+        root.dataset.group = saved ? 'saved' : 'new';
+        root.classList.add('mx-auto', '[width:calc(var(--columns)*80px+(var(--columns)-1)*24px)]', 'box-border');
+        const heading = document.createElement('h3');
+        heading.tabIndex = -1;
+        heading.textContent = saved ? labels.saved : labels.unsaved;
+        const controls = document.createElement('div');
+        controls.className = 'pp-group-controls';
+        const contentGrid = grid.cloneNode(false);
+        contentGrid.removeAttribute('id');
+        contentGrid.style.removeProperty('display');
+        contentGrid.classList.add('pp-group-grid');
+        if (content === 'illust') contentGrid.classList.add('pp-sorted-grid');
+        const notice = document.createElement('div');
+        notice.className = 'pp-group-note';
+        notice.setAttribute('role','status');
+        root.append(heading, controls, notice, contentGrid);
+        host.appendChild(root);
+        let state = { profile: preferences.profile, order: preferences.order, first: startPage, mode: initialMode };
+        let running = false;
+        let dirty = false;
+        let stale = false;
+        function progress(n, total) {
+            if (!current()) throw new Error('Page changed');
+            notice.textContent = labels.loading + ' ' + n + '/' + total;
+            if (!mounted) $('#pp-progress').text(notice.textContent);
+        }
+        function buildControls(next, stats, list) {
+            const toolbar = $('<div class="pp-group-controls"></div>');
+            const line = toolbar.get(0);
+            const orderLabels = [labels.original, content === 'novel' ? labels.bookmarks : T.sort_sortByBookmark,
+                T.sort_sortByLike, T.sort_sortByView];
+            for (const order of (content === 'novel' ? [-1, 0] : [-1, 0, 1, 2])) {
+                const btn = groupButton(orderLabels[order+1], () => {
+                    if (order === state.order || (dirty && !window.confirm(labels.discard))) return;
+                    run({ ...state, order });
+                });
+                btn.setAttribute('aria-pressed', String(next.order === order));
+                line.appendChild(btn);
+            }
+            const count = next.profile[preferences.pageKey];
+            for (const step of [-1, 1]) {
+                const btn = groupButton(step < 0 ? labels.prev : labels.next, () => {
+                    if (dirty && !window.confirm(labels.discard)) return;
+                    run({ ...state, first: Math.max(1, state.first + step * count) });
+                });
+                btn.disabled = step < 0 ? next.first <= 1 : list.end;
+                line.appendChild(btn);
+            }
+            const range = document.createElement('span');
+            range.textContent = next.first + '–' + list.last;
+            range.title = T.sort_barPageCount;
+            line.appendChild(range);
+            const binding = {
+                name: root.dataset.group, profile: next.profile, mode: next.mode, original: next.order === -1, ungroup,
+                changed(value) { dirty = value; },
+                age(mode) { run({ ...state, mode, first: 1 }); },
+                submit(values) { run({ ...state, profile: preferences.edit(state.profile, values) }); },
+            };
+            toolbar.append(SortControls.groupBar(content, page, stats, toolbar, binding));
+            return line;
+        }
+        async function run(next, initial = false) {
+            if (running || !current()) return;
+            running = true;
+            root.setAttribute('aria-busy','true');
+            controls.inert = true;
+            notice.textContent = labels.loading;
+            try {
+                const count = next.profile[preferences.pageKey];
+                const list = await source.load(next.first, count, next.mode, progress);
+                if (!current()) return;
+                const selected = source.select(list.works, saved);
+                const result = await prepare(selected, next.profile, next.order, progress);
+                if (!current()) return;
+                const cards = await render(result.rows, next.order);
+                if (!current()) return;
+                const line = buildControls(next, result.stats, list);
+                heading.textContent = labels[saved ? 'saved' : 'unsaved'] + '  ' + result.rows.length + ' / ' + selected.length;
+                if (!initial || !dirty) {
+                    controls.replaceChildren(...line.childNodes);
+                    dirty = false;
+                } else {
+                    const selector = '[data-pp-control="pp-filter-result"]';
+                    const previous = controls.querySelector(selector);
+                    if (previous) previous.textContent = line.querySelector(selector).textContent;
+                }
+                contentGrid.replaceChildren(cards);
+                notice.textContent = result.rows.length ? '' : labels.empty;
+                state = next;
+                if (!initial) preferences.save(state.profile, state.order);
+                if (mounted && options.bind) options.bind(contentGrid);
+                iLog.i('Bookmark group ' + root.dataset.group + ': ' + result.rows.length + '/' + selected.length + ', details ' + result.details + '.');
+            } catch (err) {
+                if (!current()) return;
+                iLog.w('Bookmark group failed: ' + err);
+                notice.replaceChildren(groupButton(labels.retry, () => run(next)));
+                if (!controls.children.length) {
+                    controls.append(groupButton(labels.disable, ungroup));
+                    heading.textContent = saved ? labels.saved : labels.unsaved;
+                }
+            } finally {
+                running = false;
+                controls.inert = false;
+                root.removeAttribute('aria-busy');
+                if (stale) {
+                    stale = false;
+                    run(state, true);
+                }
+            }
+        }
+        return { run: () => run(state, true), dirty: () => dirty, refresh() {
+            if (running) stale = true;
+            else run(state, true);
+        } };
+    }
+    panels.push(panel(false), panel(true));
+    await panels[0].run();
+    if (!current()) return;
+    grid.before(host);
+    mountGroupJumps(host, labels);
+    const pager = options.pager && $(options.pager);
+    const nextPage = $('#pp-nextPage-fixed');
+    nextPage.hide();
+    host.addEventListener('pp-groups-close', () => {
+        pager?.show();
+        nextPage.show();
+        grid.style.removeProperty('display');
+        host.remove();
+        document.getElementById('pp-group-jumps')?.remove();
+    }, {once:true});
+    host.addEventListener('pp-bookmark-changed', event => {
+        const {id, bookmark} = event.detail;
+        const work = source.records.get(String(id));
+        if (!work) return;
+        work.bookmarkData = bookmark ? {id:bookmark} : null;
+        for (const panel of panels) panel.refresh();
+    });
+    mounted = true;
+    grid.style.display = 'none';
+    pager?.hide();
+    $('#pp-loading').remove();
+    if (options.bind) options.bind(host.querySelector('.pp-group-grid'));
+    if (options.ready) options.ready();
+    await panels[1].run();
+    return panels;
+}
+
+function notifyGroupBookmark(element, id, bookmark) {
+    const host = element.get(0)?.closest('#pp-bookmark-groups');
+    if (host) host.dispatchEvent(new CustomEvent('pp-bookmark-changed', {detail: {id, bookmark}}));
+}
+
 /* ---------------------------------------- 页面内排序控件 ---------------------------------------- */
 // 停止排序、取消排序与开始排序共用一条写入路径：只改写当前页面所属分组的字段，经 GMC.save 写入后，
 // 由 gmcSaved 整页刷新，与设置面板保存后的行为一致。刷新会终止全部在途请求，排序流程本身因此不需要取消逻辑。
@@ -6994,36 +7332,100 @@ function saveSortGroupAndReload(content, values, page) {
     });
     GMC.save();
 }
+// 筛选写入会刷新页面。只为同一标签页的这一次刷新恢复手动排序和排序方式，不改变自动排序开关。
+const resumeKey = 'pp-sorted-filter-reload';
+function rememberSortedView(content, sorted, url) {
+    if (!sorted) return;
+    try {
+        sessionStorage.setItem(resumeKey, JSON.stringify({
+            content, type: sorted.sortType || 0, url, until: Date.now() + 60000,
+        }));
+    } catch (err) { /* 禁用会话存储时沿用分组设置。 */ }
+}
+
+// 与 Pixiv 搜索表单一致，全部省略 mode。r=1 避免站点重新套用上次的默认搜索条件。
+function ageSearchUrl(href, mode) {
+    const url = new URL(href);
+    url.searchParams.delete('p');
+    if (mode === 'all') url.searchParams.delete('mode');
+    else url.searchParams.set('mode', mode);
+    if (!url.searchParams.has('r')) url.searchParams.set('r', '1');
+    return url.href;
+}
+
+function resumeSortedFilters(settings) {
+    try {
+        const value = sessionStorage.getItem(resumeKey);
+        if (!value) return;
+        sessionStorage.removeItem(resumeKey);
+        const saved = JSON.parse(value);
+        if (saved.url !== location.href || !Number.isFinite(saved.until) || saved.until < Date.now()) return;
+        if (![0, 1, 2].includes(saved.type)) return;
+        if (saved.content === 'novel') settings.enableNovelSort = true;
+        if (saved.content === 'illust') {
+            settings.enableSort = true;
+            settings.resumeSortType = saved.type;
+        }
+    } catch (err) { /* 存储不可用时沿用分组设置。 */ }
+}
+
+function invalidBookmarkBound(minimum, maximum) {
+    const valid = value => /^\d+$/.test(value) && Number.isSafeInteger(Number(value));
+    if (!valid(minimum)) return 'favFilter';
+    if (!valid(maximum) || (Number(maximum) > 0 && Number(maximum) <= Number(minimum))) return 'favMax';
+    return null;
+}
+
 // raw 为开始排序栏各控件的原始取值。返回 { ok: true, values } 或 { ok: false, field }，field 为第一个不合法的项。
-// 统计页数须为不小于 1 的整数，最低收藏数须为不小于 0 的整数。标签表达式不做正则校验，与设置面板一致，
-// 表达式无效时 filterAndSort 会记录警告并跳过标签筛选。
+// 仅应用筛选时不校验或写入统计页数。只检查已勾选的条件。
 function validateStartBarInput(content, raw) {
     let isIntAtLeast = function (s, min) {
         let t = String(s == null ? '' : s).trim();
-        return /^\d+$/.test(t) && parseInt(t, 10) >= min;
+        return /^\d+$/.test(t) && Number.isSafeInteger(Number(t)) && Number(t) >= min;
     };
-    if (!isIntAtLeast(raw.pageCount, 1)) {
+    const filterOnly = raw.filterOnly === true;
+    if (!filterOnly && !isIntAtLeast(raw.pageCount, 1)) {
         return { ok: false, field: 'pageCount' };
     }
-    if (!isIntAtLeast(raw.favFilter, 0)) {
+    const minimum = raw.useFavFilter === false ? '0' : raw.favFilter;
+    if (!isIntAtLeast(minimum, raw.useFavFilter ? 1 : 0)) {
         return { ok: false, field: 'favFilter' };
     }
-    let values = {
-        Enable: true,
-        PageCount: String(parseInt(raw.pageCount, 10)),
-        FavFilter: String(parseInt(raw.favFilter, 10)),
-    };
+    let values = { Enable: !filterOnly };
+    if (!filterOnly) values.PageCount = String(parseInt(raw.pageCount, 10));
+    values.FavFilter = String(parseInt(minimum, 10));
+    if (raw.useFavMax !== undefined) {
+        if (raw.useFavMax && (invalidBookmarkBound(minimum, raw.favMax) || Number(raw.favMax) === 0)) {
+            return { ok: false, field: 'favMax' };
+        }
+        values.FavMax = raw.useFavMax ? String(Number(raw.favMax)) : '0';
+    }
+    if (raw.hideByUser && !/^\s*\d+\s*(?:\|\s*\d+\s*)*$/.test(raw.hideByUserList || '')) {
+        return { ok: false, field: 'hideByUserList' };
+    }
+    if (raw.hideByTag) {
+        if (!String(raw.hideByTagRegex || '').trim()) return { ok: false, field: 'hideByTagRegex' };
+        try {
+            new RegExp(raw.hideByTagRegex);
+        } catch (err) {
+            return { ok: false, field: 'hideByTagRegex' };
+        }
+    }
     values.HideByTag = !!raw.hideByTag;
     values.HideByTagRegex = String(raw.hideByTagRegex || '');
     values.HideByUser = !!raw.hideByUser;
     values.HideByUserList = String(raw.hideByUserList || '');
+    if (raw.aiFilter !== undefined || raw.aiOnly !== undefined) {
+        values.AiFilter = !!raw.aiFilter;
+        values.AiOnly = !values.AiFilter && !!raw.aiOnly;
+    }
     return { ok: true, values: values };
 }
 // 停止排序出现在排序加载提示内，取消排序出现在排序方式按钮之后，小说页在列表之前单独放置；
 // 分组关闭「启用排序」时，在作品网格之前显示开始排序栏。每个控件在创建时记下所属分组，
 // 点击时按记下的分组写入，站内跳转时由 reset 移除，不跨页面生效。
 let SortControls = (function () {
-    // 三个按钮共用的样式。背景为固定色，不随主题变化，文字取白色，属 injected-ui-theme-colors 规范
+    // 操作按钮共用的样式。背景为固定色，不随主题变化，文字取白色，属 injected-ui-theme-colors 规范
     // 所列有色底上的白字一类例外，白字对比度见各背景色的注释。
     const BUTTON_STYLE = 'cursor: pointer; box-sizing: border-box; display: inline-flex; align-items: center; height: 40px; ' +
         'padding: 0 24px; border: none; border-radius: 4px; font: inherit; font-weight: bold; color: #fff;';
@@ -7078,17 +7480,24 @@ let SortControls = (function () {
     }
 
     // 写入并刷新。立即禁用按钮以防重复保存，写入失败时恢复，使用户可以重试或改用设置面板。
-    function saveAndReload(button, content, values, page) {
+    function saveAndReload(button, content, values, page, sorted) {
         button.prop('disabled', true);
+        if (sorted) {
+            delete values.Enable;
+            rememberSortedView(content, sorted, location.href);
+        }
         try {
             saveSortGroupAndReload(content, values, page);
         } catch (e) {
+            if (sorted) {
+                try { sessionStorage.removeItem(resumeKey); } catch (err) { /* 禁用会话存储 */ }
+            }
             iLog.e('Cannot save sort settings: ' + e);
             button.prop('disabled', false);
         }
     }
 
-    // 与 PixivNS 内上游的 findNovelSection 逻辑相同。后者是 PixivNS 的内部函数，为不改动上游代码而在此另写一份。
+    // 与 PixivNS 的 findFilterGrid 使用相同的搜索页网格。
     // 这里用于轮询，找不到时返回 null 而不记录错误。
     function findNovelSearchList() {
         let worksContent = $('[data-ga4-label="works_content"]');
@@ -7139,22 +7548,92 @@ let SortControls = (function () {
         }
         const style = document.createElement('style');
         style.id = styleId;
-        style.textContent = '#pp-start-sort-bar input::placeholder { color: var(--charcoal-text2); opacity: 1; }';
+        style.textContent = ':is(#pp-start-sort-bar,[data-pp-control="pp-start-sort-bar"]) input::placeholder { color: var(--charcoal-text2); opacity: 1; }' +
+            ':is(#pp-filter-fields,[data-pp-control="pp-filter-fields"]){width:100%}' +
+            ':is(#pp-age-options,[data-pp-control="pp-age-options"]){display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}' +
+            ':is(#pp-age-options,[data-pp-control="pp-age-options"]) button{cursor:pointer;padding:5px 12px;font:inherit;border-radius:6px;' +
+                'color:var(--charcoal-text1);background:var(--charcoal-surface1);border:1px solid var(--charcoal-text3)}' +
+            ':is(#pp-age-options,[data-pp-control="pp-age-options"]) button[aria-pressed=true]{color:white;background:#007460;border-color:#007460;cursor:default}' +
+            ':is(#pp-age-options,[data-pp-control="pp-age-options"]) button:hover{border-color:#007460}' +
+            ':is(#pp-start-sort-bar,[data-pp-control="pp-start-sort-bar"]).pp-sorted-filters{flex:0 0 100%;min-width:0;margin-bottom:0!important}' +
+            ':is(#pp-start-sort-bar,[data-pp-control="pp-start-sort-bar"]) [hidden]{display:none!important}' +
+            ':is(#pp-start-sort-bar,[data-pp-control="pp-start-sort-bar"]) :disabled{opacity:.6;cursor:not-allowed!important}' +
+            ':is(#pp-start-sort-bar,[data-pp-control="pp-start-sort-bar"]) label{cursor:pointer;white-space:nowrap}' +
+            ':is(#pp-start-sort-bar,[data-pp-control="pp-start-sort-bar"]) input[type=checkbox]{width:16px;height:16px;cursor:pointer;accent-color:#007460}' +
+            ':is(#pp-start-sort-bar,[data-pp-control="pp-start-sort-bar"]) button,:is(#pp-sort-pages,[data-pp-control="pp-sort-pages"]) button,:is(#pp-sort-pages,[data-pp-control="pp-sort-pages"]) label{white-space:nowrap}' +
+            ':is(#pp-filter-pending,[data-pp-control="pp-filter-pending"]){font-weight:bold;color:var(--charcoal-text1)}' +
+            ':is(#pp-start-sort-bar,[data-pp-control="pp-start-sort-bar"]) span:empty{display:none}';
         document.head.appendChild(style);
     }
 
+    const filterLabels = [
+        { sorted: '本次排序 %5 件 · 收藏数 %1 件 · 关键词 %2 件 · 用户 %3 件%6 · 合计隐藏 %4 件', other: ' · 其他规则另隐藏 %1 件',
+            sortedHint: '保存本组筛选并刷新，保留本次排序方式。', clearSorted: '关闭栏内所有筛选条件，保留排序。', cancelSorted: '取消应用筛选',
+            rangeError: '请输入大于收藏数下限的正整数。',
+            rerun: '重新排序', rerunHint: '保存页数和筛选条件，按当前方式重新排序。',
+            age: '年龄限制', all: '全部', safe: '全年龄', discard: '切换年龄限制将重新搜索并放弃尚未应用的修改。继续吗？',
+            onlyAi: '只显示 AI', hideAi: '不显示 AI', selectRule: '请先勾选筛选条件', aiCount: ' · AI 筛选 %1 件',
+            apply: '应用筛选规则', update: '再次应用筛选', cancel: '取消筛选', minimum: '收藏数',
+            applied: '已应用', off: '未启用筛选', pending: '更改尚未应用',
+            count: '本页隐藏 · 收藏数 %1 件 · 关键词 %2 件 · 用户 %3 件%5 · 合计 %4 件', countHint: '同一作品可命中多项规则，合计只算一次。',
+            failed: '本页部分数据获取失败', loading: '筛选中…',
+            hint: '保存到「%1」并刷新。每页独立筛选，保留原顺序。', cancelHint: '关闭本组全部筛选，保留已保存的标签和用户 ID。',
+            tagError: '请输入有效的标签关键词或正则表达式。', userError: '请输入用户 ID，多个 ID 用 | 分隔。' },
+        { sorted: 'Sorted %5 · Bookmarks %1 · Keywords %2 · Users %3%6 · Total hidden %4', other: ' · Other filters hid %1 more',
+            sortedHint: 'Save filters and reload with the current sort order.', clearSorted: 'Clear the filters in this bar and keep sorting.', cancelSorted: 'Clear applied filters',
+            rangeError: 'Enter a positive whole number greater than the minimum.',
+            rerun: 'Sort again', rerunHint: 'Save pages and filters and sort again in the current order.',
+            age: 'Age restriction', all: 'All', safe: 'All ages', discard: 'Changing age restriction starts a new search and discards unapplied edits. Continue?',
+            onlyAi: 'AI only', hideAi: 'Hide AI', selectRule: 'Select a filter first', aiCount: ' · AI filter %1',
+            apply: 'Apply filters', update: 'Reapply filters', cancel: 'Clear filters', minimum: 'Bookmarks',
+            applied: 'Applied', off: 'No filters', pending: 'Unapplied changes',
+            count: 'Hidden here · Bookmarks %1 · Keywords %2 · Users %3%5 · Total %4', countHint: 'Each rule counts its matches. The total counts each work once.',
+            failed: 'Some data could not be loaded', loading: 'Filtering…',
+            hint: 'Save filters for “%1” and reload in the original order.', cancelHint: 'Disable all filters for this group. Keep saved tags and user IDs.',
+            tagError: 'Enter a valid tag or regular expression.', userError: 'Enter user IDs separated by |.' },
+        { sorted: 'В выборке %5 · Закладки %1 · Ключевые слова %2 · Авторы %3%6 · Всего скрыто %4', other: ' · Другие фильтры скрыли ещё %1',
+            sortedHint: 'Сохранить фильтры и обновить страницу с той же сортировкой.', clearSorted: 'Снять фильтры этой панели и сохранить сортировку.', cancelSorted: 'Снять применённые фильтры',
+            rangeError: 'Введите положительное целое число больше нижней границы.',
+            rerun: 'Сортировать заново', rerunHint: 'Сохранить число страниц и фильтры и повторить текущую сортировку.',
+            age: 'Возраст', all: 'Все', safe: 'Для всех', discard: 'При смене возраста несохранённые изменения пропадут. Продолжить?',
+            onlyAi: 'Только ИИ', hideAi: 'Скрыть ИИ', selectRule: 'Выберите фильтр', aiCount: ' · Фильтр ИИ %1',
+            apply: 'Применить фильтры', update: 'Применить повторно', cancel: 'Снять фильтры', minimum: 'Закладки',
+            applied: 'Применено', off: 'Без фильтров', pending: 'Изменения не применены',
+            count: 'Скрыто · Закладки %1 · Ключевые слова %2 · Авторы %3%5 · Всего %4', countHint: 'Работа может соответствовать нескольким правилам, но в итоге учитывается один раз.',
+            failed: 'Не все данные загружены', loading: 'Фильтрация…',
+            hint: 'Сохранить фильтры для «%1» и обновить страницу без сортировки.', cancelHint: 'Отключить фильтры группы, сохранив теги и ID.',
+            tagError: 'Введите тег или регулярное выражение.', userError: 'Разделите ID пользователей символом |.' },
+        { sorted: '並べ替え対象 %5 件 · ブックマーク数 %1 件 · キーワード %2 件 · ユーザー %3 件%6 · 合計非表示 %4 件', other: ' · その他の条件でさらに %1 件',
+            sortedHint: '絞り込みを保存し、並べ替えを維持して再読み込みします。', clearSorted: 'この欄の条件を解除し、並べ替えを維持します。', cancelSorted: '適用した絞り込みを解除',
+            rangeError: '下限を超える正の整数を入力してください。',
+            rerun: '再ソート', rerunHint: 'ページ数と絞り込みを保存して現在の順序で再ソートします。',
+            age: '年齢制限', all: 'すべて', safe: '全年齢', discard: '年齢制限を変更すると未適用の変更が破棄されます。続けますか？',
+            onlyAi: 'AI のみ', hideAi: 'AI を除外', selectRule: '条件を選択してください', aiCount: ' · AI 条件 %1 件',
+            apply: '絞り込みを適用', update: '再適用', cancel: '絞り込みを解除', minimum: 'ブックマーク数',
+            applied: '適用中', off: '絞り込みなし', pending: '変更は未適用です',
+            count: 'このページで非表示 · ブックマーク数 %1 件 · キーワード %2 件 · ユーザー %3 件%5 · 合計 %4 件', countHint: '複数の条件に一致した作品も合計では1件として数えます。',
+            failed: '一部のデータを取得できませんでした', loading: '絞り込み中…',
+            hint: '「%1」に保存して再読み込みします。表示順は変わりません。', cancelHint: '保存済みのタグとユーザー ID を残して、このグループの絞り込みを解除します。',
+            tagError: '有効なタグまたは正規表現を入力してください。', userError: 'ユーザー ID を | で区切って入力してください。' },
+    ];
+
     // 以 jQuery 逐个创建元素，取值一律经 val、prop、text、attr 写入，不拼接 HTML 字符串，
     // 因为标签与用户 ID 来自用户输入，拼接会带来注入风险。各项的初始值与设置面板一致。
-    function buildStartBar(content, page) {
+    function buildStartBar(content, page, sorted, sortedActions, binding) {
         ensurePlaceholderStyle();
         let T = Texts[g_language];
         let novel = content === 'novel';
-        let profile = readSortProfile(content, page);
-        // 类名照抄 #sortTypeButtons，使两者在网格之前占据同样的位置与宽度。
+        const profile = binding ? binding.profile : readSortProfile(content, page);
+        // 排序后复用操作区的宽度，未排序时栏宽与网格一致。
         let bar = $('<div></div>')
             .attr('id', 'pp-start-sort-bar')
-            .attr('class', 'mx-auto [width:calc(var(--columns)*80px+(var(--columns)-1)*24px)] box-border')
+            .attr('class', sorted ? 'pp-sorted-filters' : 'mx-auto [width:calc(var(--columns)*80px+(var(--columns)-1)*24px)] box-border')
             .attr('style', 'display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 10px; color: var(--charcoal-text1);');
+        // 保留输入框的光标移动，避免冒泡至排序页的左右键翻页监听器。
+        function keepArrowKeys(event) {
+            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') event.stopPropagation();
+        }
+        bar.on('keydown', keepArrowKeys);
         let labeled = function (title, text, input, inputFirst) {
             let label = $('<label style="display: inline-flex; align-items: center; gap: 6px;"></label>').attr('title', title);
             let span = $('<span></span>').text(text);
@@ -7163,7 +7642,7 @@ let SortControls = (function () {
         let numberInput = function (id, min, width, value) {
             return $('<input type="number" step="1" required>')
                 .attr('id', id)
-                .attr('min', min)
+                .attr('min', min).attr('max', Number.MAX_SAFE_INTEGER)
                 .attr('style', INPUT_STYLE + ' width: ' + width + 'px;')
                 .val(value);
         };
@@ -7173,20 +7652,66 @@ let SortControls = (function () {
                 .attr('id', id)
                 .attr('aria-label', label)
                 .attr('placeholder', placeholder)
-                .attr('style', INPUT_STYLE + ' width: 220px; max-width: 100%;')
+                .attr('style', INPUT_STYLE + ' width: clamp(128px, 11vw, 184px); max-width: 100%;')
                 .val(value);
         };
         let checkbox = function (id, checked) {
             return $('<input type="checkbox">').attr('id', id).prop('checked', !!checked);
         };
 
-        let startButton = makeButton('pp-start-sort', T.sort_start, START_COLOR, hintText('sort_enableHint', content, page));
+        const copy = filterLabels[g_language] || filterLabels[1];
+        const pageAction = binding?.original ? ['应用页数','Apply pages','Применить страницы','ページ数を適用'][g_language] : copy.rerun;
+        const startButton = sorted
+            ? makeButton('pp-resort', pageAction, START_COLOR, binding ? pageAction : copy.rerunHint)
+            : makeButton('pp-start-sort', T.sort_start, START_COLOR, hintText('sort_enableHint', content, page));
+        const savedMin = Math.max(0, profile[novel ? 'novelFavFilter' : 'favFilter'] || 0);
+        const savedMax = Math.max(0, profile[novel ? 'novelFavMax' : 'favMax'] || 0);
+        // 关闭时写入 0 作为停用标记，另存上一次的数字，供同一分组下次勾选时使用。
+        function lastBound(bound, value) {
+            const storageKey = 'pp-last-' + bound + '-' + content + page + (binding ? '-' + binding.name : '');
+            try {
+                if (Number.isSafeInteger(value) && value > 0) {
+                    localStorage.setItem(storageKey, String(value));
+                    return value;
+                }
+                const previous = Number(localStorage.getItem(storageKey) || sessionStorage.getItem(storageKey));
+                return Number.isSafeInteger(previous) && previous > 0 ? previous : '';
+            } catch (err) { return ''; }
+        }
+
+        const applyButton = makeButton('pp-apply-filters', copy.apply, 'rgb(0, 116, 96)',
+            binding ? copy.apply : sorted ? copy.sortedHint : copy.hint.replace('%1', () => groupTitle(content, page)));
         let pageCount = numberInput('pp-start-pageCount', 1, 72, profile[novel ? 'novelPageCount' : 'pageCount']);
-        let favFilter = numberInput('pp-start-favFilter', 0, 88, profile[novel ? 'novelFavFilter' : 'favFilter']);
-        bar.append(startButton);
-        bar.append(labeled(T[novel ? 'setting_novelMaxPage' : 'setting_maxPage'], T.sort_barPageCount, pageCount));
-        bar.append(labeled(T[novel ? 'setting_novelHideWork' : 'setting_hideWork'], T.sort_barFavFilter, favFilter));
-        // 标签与用户筛选的设置键随内容类型不同：插画漫画为 hideByTag，小说为 novelHideByTag。
+        const useFav = checkbox('pp-start-useFavFilter', savedMin > 0);
+        let favFilter = numberInput('pp-start-favFilter', 1, 88, savedMin || lastBound('min'))
+            .attr('aria-label', copy.minimum + ' ≥').attr('placeholder', '1+');
+        const useMax = checkbox('pp-start-useFavMax', savedMax > 0);
+        const favMax = numberInput('pp-start-favMax', 1, 88, savedMax || lastBound('max'))
+            .attr('aria-label', copy.minimum + ' <').attr('placeholder', '∞');
+        const row = () => $('<div style="display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;max-width:100%;"></div>');
+        const sorting = row();
+        const estimate = $('<span></span>').attr('id', 'pp-page-estimate').attr('aria-live', 'polite')
+            .attr('style', 'white-space:nowrap;color:var(--charcoal-text2);font-variant-numeric:tabular-nums;');
+        const originalPages = Number(pageCount.val());
+        const pageChanged = () => pageCount.prop('valueAsNumber') !== originalPages;
+        pageCount.attr('aria-describedby', 'pp-page-estimate');
+        bindWorkEstimate(pageCount, estimate, content, page);
+        const pageLabel = labeled(T[novel ? 'setting_novelMaxPage' : 'setting_maxPage'], T.sort_barPageCount, pageCount);
+        const pageControls = row().attr('id', 'pp-sort-pages').append(pageLabel, estimate);
+        if (sorted) {
+            // 排序方式切换仅重排现有结果，重新排序才按输入的页数重新取数。
+            pageControls.attr('style', 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:12px;' +
+                'color:var(--charcoal-text1);max-width:100%;');
+            pageControls.on('keydown', keepArrowKeys);
+            pageControls.append(startButton);
+            sortedActions.append(pageControls);
+        } else {
+            sorting.append(startButton, pageControls);
+        }
+        const filters = row().attr('id', 'pp-filter-fields');
+        const actions = row().attr('id', 'pp-filter-actions').attr('style',
+            'display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;width:100%;');
+        bar.append(sorting, filters, actions);
         let key = function (name) {
             return novel ? 'novel' + name : name.charAt(0).toLowerCase() + name.slice(1);
         };
@@ -7194,32 +7719,209 @@ let SortControls = (function () {
         let hideByTagRegex = textInput('pp-start-hideByTagRegex', T.setting_hideByTag, T.setting_hideByTagPlaceholder, profile[key('HideByTagRegex')]);
         let hideByUser = checkbox('pp-start-hideByUser', profile[key('HideByUser')]);
         let hideByUserList = textInput('pp-start-hideByUserList', T.setting_hideByUser, T.setting_hideByUserPlaceholder, profile[key('HideByUserList')]);
-        bar.append(labeled(T.setting_hideByTag, T.sort_barHideByTag, hideByTag, true), hideByTagRegex);
-        bar.append(labeled(T.setting_hideByUser, T.sort_barHideByUser, hideByUser, true), hideByUserList);
+        const hideAi = checkbox('pp-start-aiFilter', profile[key('AiFilter')]);
+        const onlyAi = checkbox('pp-start-aiOnly', profile[key('AiOnly')]);
+        const rules = [
+            [useFav, favFilter, copy.minimum + ' ≥', T[novel ? 'setting_novelHideWork' : 'setting_hideWork']],
+            [useMax, favMax, copy.minimum + ' <', T.setting_favMax],
+            [hideByTag, hideByTagRegex, T.sort_barHideByTag, T.setting_hideByTag],
+            [hideByUser, hideByUserList, T.sort_barHideByUser, T.setting_hideByUser],
+        ];
 
-        startButton.click(function () {
-            // 数字输入框的 value 保留输入的原样，例如 5.0 与 1e2 浏览器都视为合法整数，而校验只认纯数字。
-            // 改取 valueAsNumber 再转为字符串，使两者的判定一致，不会出现浏览器无提示而点击无反应的情形。
-            let numberText = function (input) {
-                let n = input.prop('valueAsNumber');
-                return Number.isFinite(n) ? String(n) : '';
-            };
-            let result = validateStartBarInput(content, {
-                pageCount: numberText(pageCount),
-                favFilter: numberText(favFilter),
-                hideByTag: hideByTag && hideByTag.prop('checked'),
-                hideByTagRegex: hideByTagRegex && hideByTagRegex.val(),
-                hideByUser: hideByUser && hideByUser.prop('checked'),
-                hideByUserList: hideByUserList && hideByUserList.val(),
+        // 已保存的摘要不随草稿变化。旧版允许勾选空表达式，不把这类规则标为已生效。
+        const saved = [];
+        if (savedMin) saved.push(copy.minimum + ' ≥ ' + savedMin);
+        if (savedMax) saved.push(copy.minimum + ' < ' + savedMax);
+        const pattern = String(profile[key('HideByTagRegex')] || '');
+        if (profile[key('HideByTag')] && pattern.trim()) {
+            try {
+                new RegExp(pattern);
+                saved.push(T.sort_barHideByTag);
+            } catch (err) { /* 与 makePageExclusion 的忽略策略一致。 */ }
+        }
+        if (profile[key('HideByUser')] && /[^|\s]/.test(profile[key('HideByUserList')] || '')) saved.push(T.sort_barHideByUser);
+        if (hideAi.prop('checked')) saved.push(copy.hideAi);
+        if (onlyAi.prop('checked')) saved.push(copy.onlyAi);
+        // 设置面板中的额外过滤条件也可能移除作品，单独说明，避免将其计入最低收藏数。
+        if (sorted) {
+            if (profile[key('HideFavorite')] && !sorted.ignoreFavorite) saved.push(T[novel ? 'setting_novelHideFav' : 'setting_hideFav']);
+            if (profile.hideFollowed) saved.push(T.setting_hideFollowed);
+            if (profile.hideCountLessThan > 0) saved.push(T.setting_hideByCountLessThan + ' ' + profile.hideCountLessThan);
+            if (profile.hideCountMoreThan > 0) saved.push(T.setting_hideByCountMoreThan + ' ' + profile.hideCountMoreThan);
+        }
+        const active = saved.length > 0;
+        const summary = $('<span></span>').attr('id', 'pp-filter-status').attr('role', 'status')
+            .attr('style', 'font-weight:600;color:var(--charcoal-text1);')
+            .text(saved.length ? [copy.applied, ...saved].join(' · ') : copy.off);
+        const result = $('<span></span>').attr('id', 'pp-filter-result').attr('title', copy.countHint)
+            .attr('aria-live', 'polite').attr('style', 'color:var(--charcoal-text2);');
+        const pending = $('<span></span>').attr('id', 'pp-filter-pending').attr('aria-live', 'polite');
+        if (sorted) {
+            const other = sorted.total - sorted.primary;
+            const aiCount = hideAi.prop('checked') || onlyAi.prop('checked') ? copy.aiCount.replace('%1', sorted.ai || 0) : '';
+            const extra = aiCount + (other ? copy.other.replace('%1', other) : '');
+            result.text(copy.sorted.replace('%1', sorted.below).replace('%2', sorted.tags).replace('%3', sorted.users)
+                .replace('%4', sorted.total).replace('%5', sorted.input).replace('%6', extra) +
+                (sorted.unavailable ? ' · ' + copy.failed : ''));
+        }
+        sorting.append(summary, result, pending);
+        function commit(button, values) {
+            if (binding) binding.submit(values);
+            else saveAndReload(button, content, values, page, sorted);
+        }
+        if (active) {
+            const cancel = makeButton('pp-cancel-filters', sorted ? copy.cancelSorted : copy.cancel, STOP_COLOR, sorted ? copy.clearSorted : copy.cancelHint);
+            cancel.click(() => {
+                lastBound('min', savedMin);
+                lastBound('max', savedMax);
+                commit(cancel, {
+                    Enable: false, FavFilter: '0', FavMax: '0', HideByTag: false, HideByUser: false, AiFilter: false, AiOnly: false,
+                });
             });
-            if (!result.ok) {
-                // 数字输入框的 HTML 约束与校验规则一致，由浏览器以自身语言显示不合法的原因，不保存也不刷新。
-                (result.field === 'pageCount' ? pageCount : favFilter).get(0).reportValidity();
+            actions.append(cancel);
+        }
+        actions.append(applyButton);
+
+        const snapshot = () => JSON.stringify([
+            ...rules.map(([toggle, input]) => toggle.prop('checked') ? String(input.val() || '') : null),
+            hideAi.prop('checked'), onlyAi.prop('checked'),
+        ]);
+        const baseline = snapshot();
+        const labels = groupLabels();
+        const groupButtonText = binding ? labels.disable : labels.enable;
+        const toggle = makeButton('pp-toggle-groups', groupButtonText, binding ? STOP_COLOR : START_COLOR, groupButtonText);
+        toggle.click(() => {
+            if (binding) return binding.ungroup();
+            if (snapshot() !== baseline || pageChanged()) {
+                submit(toggle, false);
                 return;
             }
-            saveAndReload(startButton, content, result.values, page);
+            toggleBookmarkGroups(content, page, true, sorted);
         });
+        actions.append(toggle);
+        // 分组模式下只重新查询当前组。普通模式与 Pixiv 搜索地址联动。
+        if (page === 'Search') {
+            const group = $('<div></div>').attr('id', 'pp-age-options').attr('role', 'group').attr('aria-label', copy.age);
+            group.append($('<span></span>').text(copy.age));
+            const href = location.href;
+            const selected = binding ? binding.mode : new URL(href).searchParams.get('mode');
+            const mode = selected === 'safe' || selected === 'r18' ? selected : 'all';
+            for (const [value, title] of [['all', copy.all], ['safe', copy.safe], ['r18', 'R-18']]) {
+                const choice = $('<button type="button"></button>').attr('id', 'pp-age-' + value)
+                    .attr('aria-pressed', String(mode === value)).text(title);
+                choice.click(() => {
+                    if (value === mode || location.href !== href) return;
+                    const dirty = snapshot() !== baseline || pageChanged();
+                    if (dirty && !window.confirm(copy.discard)) return;
+                    if (binding) return binding.age(value);
+                    const target = ageSearchUrl(href, value);
+                    rememberSortedView(content, sorted, target);
+                    location.assign(target);
+                });
+                group.append(choice);
+            }
+            actions.append(group);
+        }
+        function refreshDraft() {
+            favMax.get(0).setCustomValidity('');
+            const dirty = baseline !== snapshot() || (sorted && pageChanged());
+            if (binding) binding.changed(dirty);
+            pending.text(dirty ? copy.pending : '');
+            applyButton.prop('disabled', false).text(active ? copy.update : copy.apply);
+        }
+        for (const [toggle, input, label, hint] of rules) {
+            filters.append(row().append(labeled(hint, label, toggle, true), input));
+            input.prop('disabled', !toggle.prop('checked'));
+            toggle.on('change', function () {
+                input.prop('disabled', !this.checked);
+                input.get(0).setCustomValidity('');
+                refreshDraft();
+            });
+            input.on('input', function () {
+                this.setCustomValidity('');
+                refreshDraft();
+            });
+        }
+        if (sorted) pageCount.on('input', refreshDraft);
+        bindAiOptions(hideAi, onlyAi, refreshDraft);
+        filters.append(row().append(
+            labeled(T.setting_onlyAiWork, copy.onlyAi, onlyAi, true),
+            labeled(T.setting_hideAiWork, copy.hideAi, hideAi, true)
+        ));
+        refreshDraft();
+
+        function submit(button, filterOnly) {
+            if (filterOnly && !active && !rules.some(([toggle]) => toggle.prop('checked')) &&
+                !hideAi.prop('checked') && !onlyAi.prop('checked')) {
+                pending.text(copy.selectRule);
+                return;
+            }
+            const numberText = input => {
+                const n = input.prop('valueAsNumber');
+                return Number.isFinite(n) ? String(n) : '';
+            };
+            const result = validateStartBarInput(content, {
+                filterOnly, pageCount: numberText(pageCount),
+                useFavFilter: useFav.prop('checked'), favFilter: numberText(favFilter),
+                useFavMax: useMax.prop('checked'), favMax: numberText(favMax),
+                hideByTag: hideByTag.prop('checked'), hideByTagRegex: hideByTagRegex.val(),
+                hideByUser: hideByUser.prop('checked'), hideByUserList: hideByUserList.val(),
+                aiFilter: hideAi.prop('checked'), aiOnly: onlyAi.prop('checked'),
+            });
+            if (!result.ok) {
+                const input = { pageCount, favFilter, favMax, hideByTagRegex, hideByUserList }[result.field].get(0);
+                if (result.field === 'favMax') input.setCustomValidity(copy.rangeError);
+                if (result.field === 'hideByTagRegex') input.setCustomValidity(copy.tagError);
+                if (result.field === 'hideByUserList') input.setCustomValidity(copy.userError);
+                input.reportValidity();
+                return;
+            }
+            lastBound('min', Number(numberText(favFilter)) || savedMin);
+            lastBound('max', Number(numberText(favMax)) || savedMax);
+            if (button === toggle) {
+                const upper = bookmarkGroupProfile(content, page, false, profile);
+                const lower = bookmarkGroupProfile(content, page, true, profile);
+                upper.save(upper.edit(upper.profile, result.values), sorted?.sortType ?? upper.order);
+                if (pageChanged()) lower.save(lower.edit(lower.profile, { PageCount: result.values.PageCount }), lower.order);
+                toggleBookmarkGroups(content, page, true, sorted);
+                return;
+            }
+            commit(button, result.values);
+        }
+        if (binding) {
+            // 两套面板保留相同样式，所有 ID 和无障碍引用按组隔离。
+            for (const element of [bar.get(0), pageControls.get(0)]) {
+                for (const node of [element, ...element.querySelectorAll('[id]')]) {
+                    node.dataset.ppControl = node.id;
+                    node.id = node.id + '-' + binding.name;
+                }
+            }
+            pageCount.attr('aria-describedby', 'pp-page-estimate-' + binding.name);
+        }
+        startButton.click(() => submit(startButton, false));
+        // 已排序时允许直接应用页数更改。仅筛当前页时仍忽略页数输入。
+        applyButton.click(() => submit(applyButton, !(sorted && pageChanged())));
         return bar;
+    }
+
+    // 只统计当前网格内仍被隐藏的卡片。按作品 ID 分别去重，避免重复节点和轮询影响计数。
+    function pageFilterResult(grid, settings, copy) {
+        if (settings.pageFilterState === 'loading') return copy.loading;
+        const below = new Set(), tags = new Set(), users = new Set(), ai = new Set(), total = new Set();
+        for (const card of grid.querySelectorAll('[data-pp-fav-hidden]')) {
+            const match = settings.pageFilterMatches?.get(card);
+            if (!match) continue;
+            if (match.below) below.add(match.id);
+            if (match.tag) tags.add(match.id);
+            if (match.user) users.add(match.id);
+            if (match.ai) ai.add(match.id);
+            total.add(match.id);
+        }
+        if (settings.pageFilterState === 'failed' && !total.size) return copy.failed;
+        const aiCount = settings.pageAiFilter ? copy.aiCount.replace('%1', ai.size) : '';
+        const message = copy.count.replace('%1', below.size).replace('%2', tags.size)
+            .replace('%3', users.size).replace('%4', total.size).replace('%5', aiCount);
+        return settings.pageFilterState === 'failed' ? message + ' · ' + copy.failed : message;
     }
 
     // 守护开始排序栏：pixiv 重新渲染时可能把栏移除。地址已变化则停止；栏被移除而网格仍在，则重新插入；
@@ -7233,6 +7935,12 @@ let SortControls = (function () {
                     return;
                 }
                 if (document.documentElement.contains(bar.get(0))) {
+                    const result = document.getElementById('pp-filter-result');
+                    if (result && document.getElementById('pp-cancel-filters')) {
+                        const copy = filterLabels[g_language] || filterLabels[1];
+                        const message = pageFilterResult(anchor.get(0), g_settings, copy);
+                        if (result.textContent !== message) result.textContent = message;
+                    }
                     return;
                 }
                 if (!document.documentElement.contains(anchor.get(0))) {
@@ -7262,6 +7970,7 @@ let SortControls = (function () {
         let hint = hintText('sort_disableHint', content, page);
         let button = makeButton('pp-stop-sort', Texts[g_language].sort_stop, STOP_COLOR, hint);
         button.click(function () {
+            if (g_settings.bookmarkGroups) localStorage.removeItem(bookmarkGroupKey(content, page));
             saveAndReload(button, content, { Enable: false }, page);
         });
         let note = $('<p id="pp-stop-sort-hint" style="font-size: 12px; margin-top: 6px; color: var(--charcoal-text2);"></p>').text(hint);
@@ -7269,29 +7978,33 @@ let SortControls = (function () {
     }
 
     // 插画漫画的排序方式按钮创建之后调用，在其右侧追加取消排序。
-    function appendCancel(sortDiv) {
+    function appendCancel(sortDiv, stats) {
         let page = getSortProfilePage('illust');
         let button = makeButton('pp-cancel-sort', Texts[g_language].sort_cancel, STOP_COLOR, hintText('sort_disableHint', 'illust', page))
             .css('margin-left', '10px');
         button.click(function () {
             saveAndReload(button, 'illust', { Enable: false }, page);
         });
-        $(sortDiv).append(button);
+        $(sortDiv).css({ flexWrap: 'wrap', rowGap: '10px' }).append(button);
+        $(sortDiv).append(buildStartBar('illust', page, stats, $(sortDiv)));
     }
 
     // 小说重建完成之后调用。小说页没有排序方式按钮，在列表之前单独放置取消排序。
-    function showNovelCancel(ul) {
+    function showNovelCancel(ul, stats) {
         $('#pp-novel-sort-actions').remove();
         let page = getSortProfilePage('novel');
         let button = makeButton('pp-cancel-sort', Texts[g_language].sort_cancel, STOP_COLOR, hintText('sort_disableHint', 'novel', page));
         button.click(function () {
             saveAndReload(button, 'novel', { Enable: false }, page);
         });
-        $(ul).before($('<div id="pp-novel-sort-actions" style="display: flex; margin-bottom: 10px;"></div>').append(button));
+        const actions = $('<div id="pp-novel-sort-actions" class="mx-auto [width:calc(var(--columns)*80px+(var(--columns)-1)*24px)] box-border" style="display:flex;flex-wrap:wrap;row-gap:10px;margin-bottom:10px;"></div>');
+        $(ul).before(actions.append(button));
+        actions.append(buildStartBar('novel', page, stats, actions));
     }
 
     // Load 确认页面就绪后调用。页面支持排序而所属分组关闭了「启用排序」时，在作品网格之前显示开始排序栏。
     function start() {
+        if (g_settings.bookmarkGroups || $('#pp-cancel-sort').length) return;
         removeStartBar();
         let content = supportedContent();
         if (content == null) {
@@ -7336,11 +8049,13 @@ let SortControls = (function () {
         place(false);
     }
 
-    // 站内跳转时调用，移除本模块创建的全部控件。#sortTypeButtons 与 #pp-loading 属上游，不在此移除。
+    // 站内跳转时一并移除绑定旧排序批次的按钮。
     function reset() {
         removeStartBar();
         $('#pp-stop-sort-box').remove();
+        document.getElementById('pp-bookmark-groups')?.dispatchEvent(new Event('pp-groups-close'));
         $('#pp-novel-sort-actions').remove();
+        $('#sortTypeButtons').remove();
         $('#pp-cancel-sort').remove();
     }
 
@@ -7356,6 +8071,7 @@ let SortControls = (function () {
     }
 
     return {
+        groupBar: buildStartBar,
         attachStop: guarded('attachStop', attachStop),
         appendCancel: guarded('appendCancel', appendCancel),
         showNovelCancel: guarded('showNovelCancel', showNovelCancel),
@@ -7433,11 +8149,19 @@ function readSortProfile(content, page) {
             return;
         }
         let value = GMC.get(content + page + d[0]);
-        if (d[2] === 'text' && typeof d[3] === 'number') {
+        if (d[0] === 'FavMax') {
+            value = Number(value);
+            if (!Number.isSafeInteger(value) || value <= 0) value = 0;
+        } else if (d[2] === 'text' && typeof d[3] === 'number') {
             value = parseInt(value) || d[3];
         }
         profile[d[1]] = value;
     });
+    // 旧文件或导入的配置可能带有无效上限。避免把整个列表筛空。
+    if (profile.favMax <= profile.favFilter) profile.favMax = 0;
+    if (profile.novelFavMax <= profile.novelFavFilter) profile.novelFavMax = 0;
+    if (profile.aiFilter) profile.aiOnly = false;
+    if (profile.novelAiFilter) profile.novelAiOnly = false;
     return profile;
 }
 function ConvertSettingsFromGMC() {
@@ -7719,6 +8443,8 @@ function Load() {
     // 读取设置
     g_maxXhr = parseInt(GMC.get('maxXhr'));
     g_settings = GetSettings();
+    resumeSortedFilters(g_settings);
+    groupedContent(g_settings);
 
     // 手动排序按钮在当前页面的排序关闭时显示。小说页按小说组的开关判断，
     // 上游一律按插画漫画的开关判断，六组拆分后关闭某个小说组时该页会没有按钮。
@@ -7756,9 +8482,11 @@ function Load() {
         $(newButton).click(function () {
             let nextPageHref = null;
 
+            if (document.getElementById('pp-bookmark-groups')) return;
             // Try to reuse .pp-nextPage, otherwise fallback to Pixiv native paginator's last link (>)
             let nextPageAnchor = $('.pp-nextPage');
-            if (nextPageAnchor.length > 0 && nextPageAnchor.attr('hidden') !== 'hidden') {
+            if (nextPageAnchor.length > 0) {
+                if (nextPageAnchor.is('[hidden]')) return;
                 nextPageHref = nextPageAnchor.attr('href');
             } else {
                 nextPageHref = [...document.querySelectorAll("nav")].find(nav => [...nav.children].filter(el => el.tagName === "A").every(el => /\?p=\d+$/.test(el.href)))?.lastElementChild?.href ?? null;
@@ -7812,10 +8540,11 @@ function Load() {
 
         SetTargetBlank(returnMap);
         runPixivPreview();
-        BookmarkCountBadge.start();
+        if (!g_settings.bookmarkGroups) BookmarkCountBadge.start();
         SortControls.start();
     }, 500);
     function runPixivPreview(eventFromButton = false) {
+        if ($('#pp-loading').length || (eventFromButton && (!g_sortComplete || $('#pp-cancel-sort').length || g_settings.bookmarkGroups))) return;
         try {
             if (g_pageType == PageType.Artwork) {
                 Pages[g_pageType].Work();
@@ -7830,7 +8559,7 @@ function Load() {
                     // 排序完成后的回调不得再次调用 PixivPreview，否则事件会被重复绑定。
                     let previewStarted = false;
                     let startPreview = function () {
-                        if (g_settings.enablePreview && !previewStarted) {
+                        if (!g_settings.bookmarkGroups && g_settings.enablePreview && !previewStarted) {
                             previewStarted = true;
                             PixivPreview();
                         }
@@ -7849,8 +8578,9 @@ function Load() {
             } else if (g_pageType == PageType.NovelSearch || g_pageType == PageType.MemberNovel || g_pageType == PageType.BookMarkNovel) {
                 if (g_settings.enableNovelSort || eventFromButton) {
                     PixivNS();
-                } else if (g_settings.novelFavFilter > 0) {
-                    // 未启用排序时，仅按收藏数隐藏当前页的作品，由 PixivNS 内的 filterOnly 判定页面是否适用。
+                } else if (g_settings.novelFavFilter > 0 || g_settings.novelFavMax > 0 || g_settings.novelHideByTag || g_settings.novelHideByUser ||
+                    g_settings.novelAiFilter || g_settings.novelAiOnly) {
+                    // 独立筛选只取当前页，不改顺序。
                     PixivNS({ filterOnly: true });
                 }
             } else if (g_settings.enablePreview) {
@@ -7879,6 +8609,9 @@ function StartLoad() {
             clearInterval(loadInterval);
             clearInterval(itv);
             clearInterval(autoLoadInterval);
+            $('#pp-sort-failure').remove();
+            $('#pp-loading').next().show().end().remove();
+            $(document).off('keydown.ppNovel keydown.ppPreview');
             BookmarkCountBadge.stop();
             SortControls.reset();
             if (g_novelFavFilterStop) { g_novelFavFilterStop(); g_novelFavFilterStop = null; }
