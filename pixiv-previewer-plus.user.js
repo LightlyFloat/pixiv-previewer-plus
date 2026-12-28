@@ -5,7 +5,7 @@
 // @name:zh-CN          Pixiv Previewer Plus
 // @name:zh-TW          Pixiv Previewer Plus
 // @namespace           https://github.com/LightlyFloat/pixiv-previewer-plus
-// @version             3.8.7+plus.37
+// @version             3.8.7+plus.40
 // @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数，并可在不排序时按收藏数隐藏当前页的低收藏作品。设置可导出为文件，并导入到其他浏览器。
 // @description:en     Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus extends sorting to user and bookmark pages (illustrations/manga, novels; six setting groups). Without sorting, shows favorite counts on thumbnails of search, following, discovery, user, new works, bookmark and recommendation pages, can hide works below a set count on this page. Settings export/import.
 // @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示し、ソートしない場合も現在のページのお気に入り数が少ない作品を非表示にできます。設定はファイルにエクスポートし、別のブラウザにインポートできます。
@@ -36,7 +36,7 @@
  * 本文件修改日期：2026-12-28
  * 发布渠道：Greasy Fork 未列出脚本，经发布仓库 https://github.com/LightlyFloat/pixiv-previewer-plus 以 webhook 同步
  *
- * 版本号 3.8.7+plus.37 中，前段标明所基于的上游版本，后段为本项目的迭代序号。
+ * 版本号 3.8.7+plus.40 中，前段标明所基于的上游版本，后段为本项目的迭代序号。
  * 相对上游 3.8.7 的功能改动如下，其余代码与上游一致：
  * - 界面内显示名称改为 Pixiv Previewer Plus，含设置面板标题与安装欢迎页标题
  * - 取回作品收藏数时补上 HTTP 状态码判定，对 429、5xx 与网络层失败退避重试，并发自适应下调，
@@ -65,6 +65,7 @@
  *   启用排序写为关闭并刷新页面；该分组关闭时在作品网格之前显示开始排序栏，
  *   可就地修改统计页数、最低收藏数与标签、用户筛选后开启排序
  * - 小说的三个排序分组增加隐藏指定标签与隐藏指定用户，语义同插画漫画，开始排序栏的小说页同步增加这四项
+ * - 屏蔽作者时，UID 可用空格、顿号、中英文逗号或竖线分隔。离开输入框或提交时统一为竖线。
  * - 收藏数筛选独立于排序：搜索页、用户页、收藏页的分组未启用排序且收藏数设定值大于 0 时，
  *   仅隐藏当前页中收藏数低于设定值的作品，不补位、不翻页；插画漫画沿用收藏数徽章的逐件取数与缓存，
  *   小说只请求当前页对应的列表接口
@@ -74,6 +75,7 @@
  * - 多页排序对挂起请求设置超时并有限重试，异常时恢复列表，避免重复启动
  * - 页数旁估算作品数量，收藏数上下限、标签、用户和 AI 条件按分组应用或取消，显示命中数和去重合计
  * - 排序后点击“更新结果”可同时提交页数和筛选条件。开启收藏分组后，每组独立更新。
+ * - 各列表按当前起点和末页提供快捷页数。收藏页另有 20 和 30 页选项。
  *
  * 本文件依 GNU General Public License v3 授权，与上游保持相同的授权条款。
  * 授权全文见本项目仓库根目录的 LICENSE 文件，或 https://www.gnu.org/licenses/gpl-3.0.txt
@@ -804,7 +806,8 @@ Texts[Lang.zh_CN] = {
     setting_hideByTag: '隐藏指定标签的作品',
     setting_hideByTagPlaceholder: '输入标签名，如 "tag1|tag2"，支持正则',
     setting_hideByUser: '隐藏指定用户的作品',
-    setting_hideByUserPlaceholder: '输入用户ID，如 "12345|67890"',
+    setting_hideByUserPlaceholder: '输入作者 UID，多个 UID 可用空格、顿号、逗号或竖线分隔。',
+    setting_userIdError: '请输入纯数字的作者 UID，多个 UID 可用空格、顿号、中英文逗号或竖线分隔。',
     setting_clearFollowingCache: '清除缓存',
     setting_clearFollowingCacheHelp: '关注画师信息会在本地保存一天，如果希望立即更新，请点击清除缓存',
     setting_followingCacheCleared: '已清除缓存，请刷新页面。',
@@ -896,7 +899,8 @@ Texts[Lang.en_US] = {
     setting_hideByTag: 'Hide artworks by tag',
     setting_hideByTagPlaceholder: 'Input tag name, e.g. "tag1|tag2", regular expressions supported',
     setting_hideByUser: 'Hide artworks by user',
-    setting_hideByUserPlaceholder: 'Input user ID, e.g. "12345|67890"',
+    setting_hideByUserPlaceholder: 'Separate author IDs with spaces, commas (, ， 、) or |.',
+    setting_userIdError: 'Enter numeric author IDs separated by spaces, commas (, ， 、) or |.',
     setting_clearFollowingCache: 'Clear Cache',
     setting_clearFollowingCacheHelp: 'The folloing artists info. will be saved locally for one day, if you want to update immediately, please click this to clear cache',
     setting_followingCacheCleared: 'Success, please refresh the page.',
@@ -987,7 +991,8 @@ Texts[Lang.ru_RU] = {
     setting_hideByTag: 'Скрыть работы с указанным тегом',
     setting_hideByTagPlaceholder: 'Введите имя тега, например "tag1|tag2", поддерживается регулярное выражение',
     setting_hideByUser: 'Скрыть работы от указанного пользователя',
-    setting_hideByUserPlaceholder: 'Введите ID пользователя, например "12345|67890"',
+    setting_hideByUserPlaceholder: 'Разделяйте ID авторов пробелами, запятыми (, ， 、) или |.',
+    setting_userIdError: 'Введите числовые ID авторов через пробел, запятую (, ， 、) или |.',
     setting_clearFollowingCache: 'Очистить кэш',
     setting_clearFollowingCacheHelp: 'Следующая информация о художниках будет сохранена локально в течение одного дня, если вы хотите обновить её немедленно, нажмите на эту кнопку, чтобы очистить кэш',
     setting_followingCacheCleared: 'Готово, обновите страницу.',
@@ -1076,7 +1081,8 @@ Texts[Lang.ja_JP] = {
     setting_hideByTag: '指定したタグの作品を非表示',
     setting_hideByTagPlaceholder: 'タグ名を入力してください（例："tag1|tag2"、正規表現対応）',
     setting_hideByUser: '指定したユーザーの作品を非表示',
-    setting_hideByUserPlaceholder: 'ユーザーIDを入力してください（例："12345|67890"）',
+    setting_hideByUserPlaceholder: '作者の ID を空白、読点（、）、カンマ（，,）または | で区切ってください。',
+    setting_userIdError: '作者の ID は半角数字で入力し、空白、読点（、）、カンマ（，,）または | で区切ってください。',
     setting_clearFollowingCache: 'キャッシュをクリア',
     setting_clearFollowingCacheHelp: 'フォローしているアーティストの情報がローカルに1日保存されます。すぐに更新したい場合は、このキャッシュをクリアしてください。',
     setting_followingCacheCleared: '成功しました。ページを更新してください。',
@@ -3171,27 +3177,142 @@ function worksPerPage(content, page) {
     return page === 'Search' ? 60 : 48;
 }
 
-function bindWorkEstimate(input, output, content, page) {
+function listPageRange(first, total, size, limit = Infinity) {
+    if (!Number.isSafeInteger(total) || total < 0) return null;
+    return { first, total, lastPage: Math.min(Math.ceil(total / size), limit) };
+}
+
+function searchPageRange(content, first, { total, lastPage, data }) {
+    if (total === 0 && data?.length) return null;
+    // 2026-12-28 实测，插画和小说搜索最多开放 1000 页。用户页和收藏页独立分页。
+    const limit = Number.isSafeInteger(lastPage) && lastPage > 0 ? lastPage : 1000;
+    return listPageRange(first, total, worksPerPage(content, 'Search'), limit);
+}
+
+function getCurrentPage() {
+    const page = Number(new URLSearchParams(location.search).get('p'));
+    return Number.isSafeInteger(page) && page > 0 ? page : 1;
+}
+
+// 排序前读取当前列表的标题。收藏页只有选中的作品类型显示数量，另一项是切换链接。
+function readPageRange(content, page, anchor) {
+    let count;
+    if (page === 'Search') {
+        count = document.querySelector('[data-ga4-label="keyword_details"] > div > span:first-child');
+    } else if (page === 'Bookmark') {
+        const other = content === 'novel' ? 'artworks' : 'novels';
+        for (const link of document.querySelectorAll('a[href*="/bookmarks/' + other + '"]')) {
+            count = link.parentElement.querySelector(':scope > span .rounded-oval');
+            if (count) break;
+        }
+    } else {
+        // 用户主页可能同时展示多个作品区，优先使用当前网格最近的标题。
+        for (let parent = anchor?.parentElement; parent && !count; parent = parent.parentElement) {
+            count = parent.querySelector('h2 + div > div > span');
+        }
+    }
+    const text = count?.textContent.trim();
+    if (!text || !/^(?:\d+|\d{1,3}(?:[,，.\s]\d{3})+)$/.test(text)) return null;
+    const total = Number(text.replace(/\D/g, ''));
+    if (page === 'Search') return searchPageRange(content, getCurrentPage(), { total });
+    return listPageRange(getCurrentPage(), total, worksPerPage(content, page));
+}
+
+function renderPageChoices(choices, input, range, size, page) {
+    choices.empty();
+    function addChoice(pages, text) {
+        const button = $('<button type="button"></button>').val(pages).text(text);
+        button.on('click', () => input.val(pages).trigger('input'));
+        choices.append(button);
+    }
+    const remaining = range ? range.lastPage - range.first + 1 : Infinity;
+    const complete = range && range.total <= range.lastPage * size;
+    const presets = page === 'Bookmark' ? [5, 10, 15, 20, 30] : [5, 10, 15];
+    for (const pages of presets) {
+        if (pages < remaining || (pages === remaining && !complete)) addChoice(pages, pages);
+    }
+    if (!complete || remaining <= 0) return;
+    const captions = range.first === 1 ? ['全部 %1 页', 'All %1 pages', 'Все стр. (%1)', '全 %1 ページ'] :
+        ['剩余 %1 页', '%1 pages left', 'Осталось стр. (%1)', '残り %1 ページ'];
+    addChoice(remaining, (captions[g_language] || captions[1]).replace('%1', remaining));
+}
+
+function bindWorkEstimate(input, output, content, page, choices, range) {
     const size = worksPerPage(content, page);
     const labels = ['最多 %1 件', 'Up to %1 works', 'До %1 работ', '最大 %1 件'];
+    let available = Infinity;
+    if (range) {
+        const end = Math.min(range.total, range.lastPage * size);
+        available = Math.max(0, end - (range.first - 1) * size);
+    }
+    if (choices) renderPageChoices(choices, input, range, size, page);
     let timer = null;
     function update() {
         timer = null;
         const pages = Number(input.val());
-        const total = pages * size;
+        const total = Math.min(available, pages * size);
         const valid = Number.isSafeInteger(pages) && pages > 0 && Number.isSafeInteger(total);
         output.text(valid ? (labels[g_language] || labels[1]).replace('%1', total.toLocaleString()) : '—');
+        if (choices) {
+            for (const button of choices.get(0).children) {
+                button.setAttribute('aria-pressed', String(Number(button.value) === pages));
+            }
+        }
     }
     update();
-    // 每次只安排一次尾部更新，持续输入时每秒读取最新值，空闲时没有定时任务。
+    // 工具栏同步显示选中项，设置面板仍按秒合并连续输入。
     input.off('input.ppEstimate').on('input.ppEstimate', function () {
+        if (choices) return update();
         if (timer === null) timer = setTimeout(update, 1000);
     });
 }
 
-function validatePanelBounds(event) {
+function parseUserIds(raw) {
+    const ids = String(raw ?? '').split(/[\s、，,|]+/).filter(Boolean);
+    return ids.every(id => /^\d+$/.test(id)) ? ids : null;
+}
+
+function formatUserIds(raw) {
+    return parseUserIds(raw)?.join('|') ?? raw;
+}
+
+function bindUserIdInput(input, onChange) {
+    if (!input) return;
+    const text = Texts[g_language];
+    input.placeholder = input.title = text.setting_hideByUserPlaceholder;
+    input.value = formatUserIds(input.value);
+    $(input).off('.ppUserIds').on('paste.ppUserIds', function (event) {
+        // 多行粘贴时保留 UID 之间的分隔，避免两行数字拼接。
+        const paste = event.originalEvent?.clipboardData?.getData('text/plain');
+        if (!paste || !/[\r\n]/.test(paste)) return;
+        event.preventDefault();
+        input.setRangeText(paste.replace(/[\r\n]+/g, ' '), input.selectionStart, input.selectionEnd, 'end');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+    }).on('input.ppUserIds', function () {
+        input.setCustomValidity('');
+    }).on('blur.ppUserIds', function () {
+        const ids = parseUserIds(input.value);
+        input.setCustomValidity(ids ? '' : text.setting_userIdError);
+        if (ids) input.value = ids.join('|');
+        if (onChange) onChange();
+    });
+}
+
+function validatePanelFilters(event) {
     for (const [content, page] of SORT_PROFILE_GROUPS) {
         const prefix = 'gmc-frame_field_' + content + page;
+        const users = document.getElementById(prefix + 'HideByUserList');
+        if (users) {
+            const ids = parseUserIds(users.value);
+            if (!ids || (!ids.length && document.getElementById(prefix + 'HideByUser')?.checked)) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                users.setCustomValidity(Texts[g_language].setting_userIdError);
+                users.reportValidity();
+                return;
+            }
+            users.value = ids.join('|');
+        }
         const lower = document.getElementById(prefix + 'FavFilter');
         const upper = document.getElementById(prefix + 'FavMax');
         if (!lower || !upper) continue;
@@ -3223,9 +3344,10 @@ function gmcOpened() {
             checkboxes.addClass('gmc-checkbox');
             // 设置面板中 0 代表关闭，非零上限与列表输入框使用同一校验。
             const save = document.getElementById('gmc-frame_saveBtn');
-            if (save) save.addEventListener('click', validatePanelBounds, true);
+            if (save) save.addEventListener('click', validatePanelFilters, true);
             for (const [content, page] of SORT_PROFILE_GROUPS) {
                 const prefix = '#gmc-frame_' + content + page;
+                bindUserIdInput($(prefix + 'HideByUserList_var input').get(0));
                 const hide = $(prefix + 'AiFilter_var input[type=checkbox]');
                 const only = $(prefix + 'AiOnly_var input[type=checkbox]');
                 bindAiOptions(hide, only);
@@ -3533,6 +3655,7 @@ function buildSettingsExport(fieldInfo, getValue, meta) {
             return;
         }
         settings[id] = getValue(id);
+        if (id.endsWith('HideByUserList')) settings[id] = formatUserIds(settings[id]);
         // 上游 3.7.35 之前的设置以 1 与 0 表示复选框，迁移时原样保存，从未在面板中保存过的用户会一直保留这种取值。
         // 导入只接受布尔值，因此导出时规整，否则自己导出的文件会被拒绝。
         if (fieldInfo[id].type === 'checkbox' && typeof settings[id] === 'number') {
@@ -3614,6 +3737,11 @@ function validateSettingsImport(text, fieldInfo, schemaVersion) {
             }
         } else {
             return { ok: false, code: 'badValue', field: id };
+        }
+        if (id.endsWith('HideByUserList')) {
+            const ids = parseUserIds(value);
+            if (!ids) return { ok: false, code: 'badValue', field: id };
+            value = ids.join('|');
         }
         apply[id] = value;
     }
@@ -4450,6 +4578,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
     // 作品数量
     let worksCount = 0;
     let reachedEnd = false;
+    let pageRange = null;
 
     // 排序数据来源由页面类型决定：搜索页沿用上游逻辑，用户页与收藏页走 collectUserListWorks。
     let sortSource = getIllustSortSource(location.href);
@@ -4550,8 +4679,10 @@ function PixivSK(callback, templateChecked, onDeferred) {
             $('#pp-progress').text(Texts[g_language].sort_getWorks.replace('%1', i + 1).replace('%2', g_settings.pageCount));
             const url = getArtworkAjaxUrl(currentSearchWord, currentPage + i, currentApiType, useLegacyArtworkUrlRule);
             const { body } = await fetchPixivListJson(url);
-            const rows = (body.illustManga || body.manga || body.illust)?.data;
+            const list = body.illustManga || body.manga || body.illust;
+            const rows = list?.data;
             if (!Array.isArray(rows)) throw new Error('Invalid artwork list on page ' + (currentPage + i));
+            if (i === 0) pageRange = searchPageRange('illust', currentPage, list);
             if (!rows.length) {
                 reachedEnd = true;
                 break;
@@ -4560,6 +4691,10 @@ function PixivSK(callback, templateChecked, onDeferred) {
                 if (!work?.id || work.isMasked || seen.has(String(work.id))) continue;
                 seen.add(String(work.id));
                 works.push(work);
+            }
+            if (pageRange && currentPage + i >= pageRange.lastPage) {
+                reachedEnd = true;
+                break;
             }
         }
         worksCount = works.length;
@@ -4601,6 +4736,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
         const result = await artworkOrder(sortType);
         works = result.rows;
         sortedStats = result.stats;
+        sortedStats.pageRange = pageRange;
     }
 
     if (sortSource.kind !== 'search') {
@@ -4833,6 +4969,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
                 });
                 // 与 pixiv 默认顺序一致，从新到旧。
                 ids.sort(function (a, b) { return Number(b) - Number(a); });
+                pageRange = listPageRange(currentPage, ids.length, USER_LIST_PAGE_SIZE);
                 let start = (currentPage - 1) * USER_LIST_PAGE_SIZE;
                 let pageIds = ids.slice(start, start + g_settings.pageCount * USER_LIST_PAGE_SIZE);
                 reachedEnd = start + pageIds.length >= ids.length;
@@ -4870,6 +5007,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
                     let offset = (currentPage - 1 + k) * USER_LIST_PAGE_SIZE;
                     let json = await fetchListJson(listUrl(offset));
                     if (!Array.isArray(json.body.works)) throw new Error('Invalid artwork list');
+                    if (k === 0) pageRange = listPageRange(currentPage, json.body.total, USER_LIST_PAGE_SIZE);
                     collected.push(...json.body.works);
                     if (!json.body.works.length || offset + USER_LIST_PAGE_SIZE >= json.body.total) {
                         reachedEnd = true;
@@ -5497,6 +5635,7 @@ function PixivNS(callback) {
     const startUrl = location.href;
     let activeGrid;
     let reachedEnd = false;
+    let pageRange = null;
     let loading;
 
     function getSearchParamsWithoutPage() {
@@ -5725,12 +5864,12 @@ function PixivNS(callback) {
             const json = await fetchPixivListJson(getNovelAjaxUrl(key, page, useLegacy));
             const rows = json.body.novel?.data;
             if (!Array.isArray(rows)) throw new Error('Invalid novel list on page ' + page);
+            if (page === from) pageRange = searchPageRange('novel', from, json.body.novel);
             if (!rows.length) {
                 reachedEnd = true;
                 break;
             }
-            // 搜索列表以 30 件为一页，不能用筛选后的条数推算末页。
-            if (json.body.novel.total > 0 && page * worksPerPage('novel') >= json.body.novel.total) reachedEnd = true;
+            if (pageRange && page >= pageRange.lastPage) reachedEnd = true;
             for (const novel of rows) {
                 if (!novel?.id || novel.isMasked || seen.has(String(novel.id))) continue;
                 seen.add(String(novel.id));
@@ -5762,7 +5901,6 @@ function PixivNS(callback) {
             }
             return 0;
         });
-        // 标签与用户筛选的语义同插画漫画：标签表达式对 tags 求值，用户列表以 | 分隔。
         // 表达式与列表在遍历前处理一次，无效表达式记录警告并视为未启用。
         let tagRegex = null;
         if (settings.novelHideByTag && settings.novelHideByTagRegex && settings.novelHideByTagRegex.trim() !== '') {
@@ -5772,14 +5910,7 @@ function PixivNS(callback) {
                 iLog.w('Invalid novelHideByTagRegex: ' + settings.novelHideByTagRegex);
             }
         }
-        let hideUsers = null;
-        if (settings.novelHideByUser) {
-            hideUsers = String(settings.novelHideByUserList || '').split('|').map(function (s) {
-                return s.trim();
-            }).filter(function (s) {
-                return s !== '';
-            });
-        }
+        const hideUsers = settings.novelHideByUser && new Set(parseUserIds(settings.novelHideByUserList));
         // 列表已按作品 ID 去重。每项独立命中，合计按实际移除的作品计数。
         Object.assign(stats, { input: list.length, below: 0, tags: 0, users: 0, ai: 0, primary: 0, ignoreFavorite: ignoreHideFavorite });
         let tagFilteredCount = 0;
@@ -5788,7 +5919,7 @@ function PixivNS(callback) {
             const outside = (count || 0) < settings.novelFavFilter ||
                 (settings.novelFavMax > 0 && count >= settings.novelFavMax);
             const tag = tagRegex && Array.isArray(e.tags) && tagRegex.test(e.tags);
-            const user = hideUsers && e.userId != null && hideUsers.indexOf(String(e.userId)) !== -1;
+            const user = hideUsers && e.userId != null && hideUsers.has(String(e.userId));
             const ai = (settings.novelAiFilter || settings.novelAiOnly) &&
                 matchesAiExclusion(e.aiType, settings.novelAiFilter, settings.novelAiOnly);
             if (ai) stats.ai++;
@@ -5882,11 +6013,6 @@ function PixivNS(callback) {
         }
         let word = new URLSearchParams(location.search).get('q');
         return word ? word : '';
-    }
-
-    function getCurrentPage() {
-        const page = Number(new URLSearchParams(location.search).get('p'));
-        return Number.isSafeInteger(page) && page > 0 ? page : 1;
     }
 
     function showLoading() {
@@ -6073,6 +6199,7 @@ function PixivNS(callback) {
                     '&offset=' + offset + '&limit=' + USER_NOVEL_PAGE_SIZE + '&rest=' + source.rest +
                     '&order=' + encodeURIComponent(source.order) + '&mode=' + encodeURIComponent(source.mode) + '&lang=' + lang);
                 if (!Array.isArray(json.body.works)) throw new Error('Invalid novel bookmark list');
+                if (k === 0) pageRange = listPageRange(currentPage, json.body.total, USER_NOVEL_PAGE_SIZE);
                 collected.push(...json.body.works);
                 if (!json.body.works.length || offset + USER_NOVEL_PAGE_SIZE >= json.body.total) {
                     reachedEnd = true;
@@ -6084,6 +6211,7 @@ function PixivNS(callback) {
             // 2026-09-30 实测其条目含 bookmarkCount。
             let all = await fetchPixivListJson('/ajax/user/' + source.userId + '/profile/all?lang=' + lang);
             let ids = Object.keys(all.body.novels || {}).sort(function (a, b) { return Number(b) - Number(a); });
+            pageRange = listPageRange(currentPage, ids.length, USER_NOVEL_PAGE_SIZE);
             let start = (currentPage - 1) * USER_NOVEL_PAGE_SIZE;
             let pageIds = ids.slice(start, start + pageCount * USER_NOVEL_PAGE_SIZE);
             reachedEnd = start + pageIds.length >= ids.length;
@@ -6127,7 +6255,7 @@ function PixivNS(callback) {
         }
         collectUserListNovels(source, currentPage).then(async function (list) {
             if (location.href !== startUrl) throw new Error('Page changed');
-            const stats = {};
+            const stats = { pageRange };
             await rearrangeNovel(sortNovel(list, isOwnBookmarkPage, stats), list.length, false);
             hideLoading();
             SortControls.showNovelCancel(ul, stats);
@@ -6309,7 +6437,7 @@ function PixivNS(callback) {
         }
         getNovelByPage(keyWord, currentPage, currentPage + g_settings.novelPageCount).then(async function (list) {
             if (location.href !== startUrl) throw new Error('Page changed');
-            const stats = {};
+            const stats = { pageRange };
             await rearrangeNovel(sortNovel(list, false, stats), list.length, true);
             const ul = activeGrid;
             hideLoading();
@@ -6335,9 +6463,9 @@ function makePageExclusion(settings, novel) {
             iLog.w('Invalid tag expression, ignoring tag filter.');
         }
     }
-    const ids = (novel ? settings.novelHideByUser : settings.hideByUser) &&
-        (novel ? settings.novelHideByUserList : settings.hideByUserList);
-    const users = new Set(String(ids || '').split('|').map(id => id.trim()).filter(Boolean));
+    const hideUsers = novel ? settings.novelHideByUser : settings.hideByUser;
+    const ids = novel ? settings.novelHideByUserList : settings.hideByUserList;
+    const users = new Set(hideUsers ? parseUserIds(ids) : []);
     const hideAi = novel ? settings.novelAiFilter : settings.aiFilter;
     const onlyAi = novel ? settings.novelAiOnly : settings.aiOnly;
     if (!regex && !users.size && !hideAi && !onlyAi) return null;
@@ -6917,6 +7045,7 @@ function bookmarkGroupSource(fetchPage, ownBookmarks) {
     const records = new Map();
     async function load(first, count, mode, progress) {
         const rows = new Map();
+        let pageRange = null;
         let end = false;
         let last = first;
         for (let offset = 0; offset < count; offset++) {
@@ -6931,6 +7060,7 @@ function bookmarkGroupSource(fetchPage, ownBookmarks) {
                 pages.set(key, request);
             }
             const result = await pages.get(key);
+            if (!pageRange && result.pageRange) pageRange = { ...result.pageRange, first };
             for (const work of result.rows) {
                 if (!work?.id || work.isMasked) continue;
                 const id = String(work.id);
@@ -6940,7 +7070,7 @@ function bookmarkGroupSource(fetchPage, ownBookmarks) {
             end = result.end || !result.rows.length;
             if (end) break;
         }
-        return { works: [...rows.values()], end, last };
+        return { works: [...rows.values()], end, last, pageRange };
     }
     function select(works, saved) {
         return works.filter(work => (ownBookmarks || !!work.bookmarkData) === saved);
@@ -7002,6 +7132,8 @@ function bookmarkGroupProfile(content, page, saved, base) {
             }
         }
     } catch (err) { iLog.w('Cannot read bookmark group preferences.'); }
+    const userList = field('HideByUserList');
+    profile[userList] = formatUserIds(profile[userList]);
     if (!Number.isSafeInteger(profile[field('PageCount')]) || profile[field('PageCount')] < 1) profile[field('PageCount')] = 3;
     function edit(current, values) {
         const next = { ...current };
@@ -7046,7 +7178,8 @@ function groupLookup(content, src, fetchSearch, pageUrl) {
             const json = await fetchPixivListJson(groupListUrl(fetchSearch(page), mode));
             const list = novel ? json.body.novel : json.body.illustManga || json.body.manga || json.body.illust;
             if (!Array.isArray(list?.data)) throw new Error('Invalid search list');
-            return { rows: list.data, end: list.total > 0 && page * size >= list.total };
+            const pageRange = searchPageRange(content, page, list);
+            return { rows: list.data, end: !!pageRange && page >= pageRange.lastPage, pageRange };
         }
         const root = '/ajax/user/' + src.userId;
         const lang = (document.documentElement.lang || 'zh').split('-')[0];
@@ -7057,8 +7190,9 @@ function groupLookup(content, src, fetchSearch, pageUrl) {
                 const categories = novel ? ['novels'] : src.categories;
                 ids = categories.flatMap(key => Object.keys(body[key] || {})).sort((a,b) => Number(b) - Number(a));
             }
+            const pageRange = listPageRange(page, ids.length, size);
             const batch = ids.slice(offset, offset + size);
-            if (!batch.length) return { rows: [], end: true };
+            if (!batch.length) return { rows: [], end: true, pageRange };
             const params = new URLSearchParams({lang});
             for (const id of batch) params.append('ids[]', id);
             if (!novel) {
@@ -7068,7 +7202,7 @@ function groupLookup(content, src, fetchSearch, pageUrl) {
             if (location.href !== pageUrl) throw new Error('Page changed');
             const { body } = await fetchPixivListJson(root + '/profile/' + (novel ? 'novels' : 'illusts') + '?' + params);
             if (!body.works) throw new Error('Invalid profile list');
-            return { rows: batch.map(id => body.works[id]).filter(Boolean), end: offset + size >= ids.length };
+            return { rows: batch.map(id => body.works[id]).filter(Boolean), end: offset + size >= ids.length, pageRange };
         }
         const params = new URLSearchParams({offset, limit: size, lang, tag: src.tag || ''});
         let endpoint;
@@ -7083,7 +7217,7 @@ function groupLookup(content, src, fetchSearch, pageUrl) {
         }
         const { body } = await fetchPixivListJson(root + '/' + endpoint + '?' + params);
         if (!Array.isArray(body.works)) throw new Error('Invalid list');
-        return { rows: body.works, end: offset + size >= body.total };
+        return { rows: body.works, end: offset + size >= body.total, pageRange: listPageRange(page, body.total, size) };
     };
 }
 
@@ -7219,6 +7353,7 @@ async function mountBookmarkGroups(options) {
             range.title = T.sort_barPageCount;
             line.appendChild(range);
             const binding = {
+                pageRange: list.pageRange,
                 name: root.dataset.group, profile: next.profile, mode: next.mode, ungroup,
                 changed(value) { dirty = value; },
                 age(mode) { run({ ...state, mode, first: 1 }); },
@@ -7401,7 +7536,8 @@ function validateStartBarInput(content, raw) {
         }
         values.FavMax = raw.useFavMax ? String(Number(raw.favMax)) : '0';
     }
-    if (raw.hideByUser && !/^\s*\d+\s*(?:\|\s*\d+\s*)*$/.test(raw.hideByUserList || '')) {
+    const ids = parseUserIds(raw.hideByUserList);
+    if (raw.hideByUser && !ids?.length) {
         return { ok: false, field: 'hideByUserList' };
     }
     if (raw.hideByTag) {
@@ -7415,7 +7551,7 @@ function validateStartBarInput(content, raw) {
     values.HideByTag = !!raw.hideByTag;
     values.HideByTagRegex = String(raw.hideByTagRegex || '');
     values.HideByUser = !!raw.hideByUser;
-    values.HideByUserList = String(raw.hideByUserList || '');
+    if (ids) values.HideByUserList = ids.join('|');
     if (raw.aiFilter !== undefined || raw.aiOnly !== undefined) {
         values.AiFilter = !!raw.aiFilter;
         values.AiOnly = !values.AiFilter && !!raw.aiOnly;
@@ -7551,6 +7687,13 @@ let SortControls = (function () {
         style.id = styleId;
         style.textContent = ':is(#pp-start-sort-bar,[data-pp-control="pp-start-sort-bar"]) input::placeholder { color: var(--charcoal-text2); opacity: 1; }' +
             ':is(#pp-filter-fields,[data-pp-control="pp-filter-fields"]){width:100%}' +
+            '.pp-page-choices{display:inline-flex;flex-wrap:wrap;gap:4px;max-width:100%}' +
+            '.pp-page-choices:empty{display:none}' +
+            '@media(max-width:520px){.pp-page-choices:has(button:nth-child(5)){order:1}}' +
+            '.pp-page-choices button{min-width:30px;height:28px;padding:0 7px;cursor:pointer;font:inherit;border-radius:5px;' +
+                'border:1px solid var(--charcoal-text3);color:var(--charcoal-text1);background:var(--charcoal-surface1)}' +
+            '.pp-page-choices button:hover,.pp-page-choices button[aria-pressed=true]{border-color:var(--charcoal-brand,#0096fa)}' +
+            '.pp-page-choices button[aria-pressed=true]{background:rgba(0,150,250,.14);box-shadow:inset 0 0 0 1px #0096fa}' +
             ':is(#pp-age-options,[data-pp-control="pp-age-options"]){display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap;margin-left:auto}' +
             ':is(#pp-age-options,[data-pp-control="pp-age-options"]) button{cursor:pointer;padding:5px 12px;font:inherit;border-radius:6px;' +
                 'color:var(--charcoal-text1);background:var(--charcoal-surface1);border:1px solid var(--charcoal-text3)}' +
@@ -7579,7 +7722,7 @@ let SortControls = (function () {
             count: '本页隐藏 · 收藏数 %1 件 · 关键词 %2 件 · 用户 %3 件%5 · 合计 %4 件', countHint: '同一作品可命中多项规则，合计只算一次。',
             failed: '本页部分数据获取失败', loading: '筛选中…',
             hint: '保存到「%1」并刷新。每页独立筛选，保留原顺序。', cancelHint: '关闭本组全部筛选，保留已保存的标签和用户 ID。',
-            tagError: '请输入有效的标签关键词或正则表达式。', userError: '请输入用户 ID，多个 ID 用 | 分隔。' },
+            tagError: '请输入有效的标签关键词或正则表达式。' },
         { sorted: 'Sorted %5 · Bookmarks %1 · Keywords %2 · Users %3%6 · Total hidden %4', other: ' · Other filters hid %1 more',
             update: 'Update results', sortedHint: 'Save the page count and filters and reload with the current sort order.',
             groupHint: 'Save the page count and filters and update only this group.', clearSorted: 'Clear the filters in this bar and keep the current order.',
@@ -7591,7 +7734,7 @@ let SortControls = (function () {
             count: 'Hidden here · Bookmarks %1 · Keywords %2 · Users %3%5 · Total %4', countHint: 'Each rule counts its matches. The total counts each work once.',
             failed: 'Some data could not be loaded', loading: 'Filtering…',
             hint: 'Save filters for “%1” and reload in the original order.', cancelHint: 'Disable all filters for this group. Keep saved tags and user IDs.',
-            tagError: 'Enter a valid tag or regular expression.', userError: 'Enter user IDs separated by |.' },
+            tagError: 'Enter a valid tag or regular expression.' },
         { sorted: 'В выборке %5 · Закладки %1 · Ключевые слова %2 · Авторы %3%6 · Всего скрыто %4', other: ' · Другие фильтры скрыли ещё %1',
             update: 'Обновить результаты', sortedHint: 'Сохранить число страниц и фильтры и обновить страницу с той же сортировкой.',
             groupHint: 'Сохранить число страниц и фильтры и обновить только эту группу.', clearSorted: 'Снять фильтры этой панели и сохранить порядок.',
@@ -7603,7 +7746,7 @@ let SortControls = (function () {
             count: 'Скрыто · Закладки %1 · Ключевые слова %2 · Авторы %3%5 · Всего %4', countHint: 'Работа может соответствовать нескольким правилам, но в итоге учитывается один раз.',
             failed: 'Не все данные загружены', loading: 'Фильтрация…',
             hint: 'Сохранить фильтры для «%1» и обновить страницу без сортировки.', cancelHint: 'Отключить фильтры группы, сохранив теги и ID.',
-            tagError: 'Введите тег или регулярное выражение.', userError: 'Разделите ID пользователей символом |.' },
+            tagError: 'Введите тег или регулярное выражение.' },
         { sorted: '並べ替え対象 %5 件 · ブックマーク数 %1 件 · キーワード %2 件 · ユーザー %3 件%6 · 合計非表示 %4 件', other: ' · その他の条件でさらに %1 件',
             update: '結果を更新', sortedHint: 'ページ数と絞り込み条件を保存し、現在の並び順で再読み込みします。',
             groupHint: 'ページ数と絞り込み条件を保存し、このグループだけを更新します。', clearSorted: 'この欄の条件を解除し、現在の並び順を維持します。',
@@ -7615,7 +7758,7 @@ let SortControls = (function () {
             count: 'このページで非表示 · ブックマーク数 %1 件 · キーワード %2 件 · ユーザー %3 件%5 · 合計 %4 件', countHint: '複数の条件に一致した作品も合計では1件として数えます。',
             failed: '一部のデータを取得できませんでした', loading: '絞り込み中…',
             hint: '「%1」に保存して再読み込みします。表示順は変わりません。', cancelHint: '保存済みのタグとユーザー ID を残して、このグループの絞り込みを解除します。',
-            tagError: '有効なタグまたは正規表現を入力してください。', userError: 'ユーザー ID を | で区切って入力してください。' },
+            tagError: '有効なタグまたは正規表現を入力してください。' },
     ];
 
     // 以 jQuery 逐个创建元素，取值一律经 val、prop、text、attr 写入，不拼接 HTML 字符串，
@@ -7690,12 +7833,24 @@ let SortControls = (function () {
         const originalPages = Number(pageCount.val());
         const pageChanged = () => pageCount.prop('valueAsNumber') !== originalPages;
         pageCount.attr('aria-describedby', 'pp-page-estimate');
-        bindWorkEstimate(pageCount, estimate, content, page);
+        const choices = $('<div class="pp-page-choices" role="group"></div>').attr('aria-label', T.sort_barPageCount);
+        let pageRange = binding ? binding.pageRange : sorted?.pageRange;
+        if (!sorted) {
+            pageRange = readPageRange(content, page, bar.get(0));
+            // 站内跳转时，作品网格和标题中的总数可能分两次渲染。
+            bar.on('pp-refresh-pages', () => {
+                const next = readPageRange(content, page, bar.get(0));
+                if (next?.total === pageRange?.total) return;
+                pageRange = next;
+                bindWorkEstimate(pageCount, estimate, content, page, choices, pageRange);
+            });
+        }
+        bindWorkEstimate(pageCount, estimate, content, page, choices, pageRange);
         const pageLabel = labeled(T[novel ? 'setting_novelMaxPage' : 'setting_maxPage'], T.sort_barPageCount, pageCount);
-        const pageControls = row().attr('id', 'pp-sort-pages').append(pageLabel, estimate);
+        const pageControls = row().attr('id', 'pp-sort-pages').css('min-width', 0).append(pageLabel, choices, estimate);
         if (sorted) {
             pageControls.attr('style', 'display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-left:12px;' +
-                'color:var(--charcoal-text1);max-width:100%;');
+                'color:var(--charcoal-text1);min-width:0;max-width:100%;');
             pageControls.on('keydown', keepArrowKeys);
             sortedActions.append(pageControls);
         } else {
@@ -7714,6 +7869,7 @@ let SortControls = (function () {
         let hideByTagRegex = textInput('pp-start-hideByTagRegex', T.setting_hideByTag, T.setting_hideByTagPlaceholder, profile[key('HideByTagRegex')]);
         let hideByUser = checkbox('pp-start-hideByUser', profile[key('HideByUser')]);
         let hideByUserList = textInput('pp-start-hideByUserList', T.setting_hideByUser, T.setting_hideByUserPlaceholder, profile[key('HideByUserList')]);
+        bindUserIdInput(hideByUserList.get(0), refreshDraft);
         const hideAi = checkbox('pp-start-aiFilter', profile[key('AiFilter')]);
         const onlyAi = checkbox('pp-start-aiOnly', profile[key('AiOnly')]);
         const rules = [
@@ -7734,7 +7890,7 @@ let SortControls = (function () {
                 saved.push(T.sort_barHideByTag);
             } catch (err) { /* 与 makePageExclusion 的忽略策略一致。 */ }
         }
-        if (profile[key('HideByUser')] && /[^|\s]/.test(profile[key('HideByUserList')] || '')) saved.push(T.sort_barHideByUser);
+        if (profile[key('HideByUser')] && parseUserIds(profile[key('HideByUserList')])?.length) saved.push(T.sort_barHideByUser);
         if (hideAi.prop('checked')) saved.push(copy.hideAi);
         if (onlyAi.prop('checked')) saved.push(copy.onlyAi);
         // 取消筛选只关闭栏内条件。设置面板的额外规则仅计入摘要。
@@ -7870,7 +8026,7 @@ let SortControls = (function () {
                 const input = { pageCount, favFilter, favMax, hideByTagRegex, hideByUserList }[result.field].get(0);
                 if (result.field === 'favMax') input.setCustomValidity(copy.rangeError);
                 if (result.field === 'hideByTagRegex') input.setCustomValidity(copy.tagError);
-                if (result.field === 'hideByUserList') input.setCustomValidity(copy.userError);
+                if (result.field === 'hideByUserList') input.setCustomValidity(T.setting_userIdError);
                 input.reportValidity();
                 return;
             }
@@ -7930,6 +8086,7 @@ let SortControls = (function () {
                     return;
                 }
                 if (document.documentElement.contains(bar.get(0))) {
+                    bar.triggerHandler('pp-refresh-pages');
                     const result = document.getElementById('pp-filter-result');
                     if (result && document.getElementById('pp-cancel-filters')) {
                         const copy = filterLabels[g_language] || filterLabels[1];
@@ -8012,7 +8169,7 @@ let SortControls = (function () {
         }
         let page = getSortProfilePage(content);
         let url = location.href;
-        let bar = buildStartBar(content, page);
+        let bar;
         let place = function (giveUp) {
             try {
                 if (location.href !== url) {
@@ -8021,10 +8178,12 @@ let SortControls = (function () {
                 }
                 let anchor = findAnchor(content);
                 if (anchor != null) {
+                    bar ??= buildStartBar(content, page);
                     anchor.before(bar);
+                    if (page === 'Member') bar.triggerHandler('pp-refresh-pages');
                 }
                 // 网格缺失，或取到的网格已脱离文档而使 before 没有插入时，等下一轮重新取网格。
-                if (document.documentElement.contains(bar.get(0))) {
+                if (bar && document.documentElement.contains(bar.get(0))) {
                     guardStartBar(bar, anchor, url);
                 } else if (giveUp) {
                     stopBarTimer();
@@ -8144,7 +8303,9 @@ function readSortProfile(content, page) {
             return;
         }
         let value = GMC.get(content + page + d[0]);
-        if (d[0] === 'FavMax') {
+        if (d[0] === 'HideByUserList') {
+            value = formatUserIds(value);
+        } else if (d[0] === 'FavMax') {
             value = Number(value);
             if (!Number.isSafeInteger(value) || value <= 0) value = 0;
         } else if (d[2] === 'text' && typeof d[3] === 'number') {
