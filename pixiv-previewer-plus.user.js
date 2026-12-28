@@ -5,7 +5,7 @@
 // @name:zh-CN          Pixiv Previewer Plus
 // @name:zh-TW          Pixiv Previewer Plus
 // @namespace           https://github.com/LightlyFloat/pixiv-previewer-plus
-// @version             3.8.7+plus.41
+// @version             3.8.7+plus.42
 // @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数，并可在不排序时按收藏数隐藏当前页的低收藏作品。设置可导出为文件，并导入到其他浏览器。
 // @description:en     Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus extends sorting to user and bookmark pages (illustrations/manga, novels; six setting groups). Without sorting, shows favorite counts on thumbnails of search, following, discovery, user, new works, bookmark and recommendation pages, can hide works below a set count on this page. Settings export/import.
 // @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示し、ソートしない場合も現在のページのお気に入り数が少ない作品を非表示にできます。設定はファイルにエクスポートし、別のブラウザにインポートできます。
@@ -33,10 +33,10 @@
  * 基线版本：3.8.7
  * 基线获取日期：2026-09-29
  * 基线来源：https://raw.githubusercontent.com/Ocrosoft/PixivPreviewer/master/pixiv%20previewer.user.js
- * 本文件修改日期：2026-12-28
+ * 本文件修改日期：2026-12-29
  * 发布渠道：Greasy Fork 未列出脚本，经发布仓库 https://github.com/LightlyFloat/pixiv-previewer-plus 以 webhook 同步
  *
- * 版本号 3.8.7+plus.41 中，前段标明所基于的上游版本，后段为本项目的迭代序号。
+ * 版本号 3.8.7+plus.42 中，前段标明所基于的上游版本，后段为本项目的迭代序号。
  * 相对上游 3.8.7 的功能改动如下，其余代码与上游一致：
  * - 界面内显示名称改为 Pixiv Previewer Plus，含设置面板标题与安装欢迎页标题
  * - 取回作品收藏数时补上 HTTP 状态码判定，对 429、5xx 与网络层失败退避重试，并发自适应下调，
@@ -74,7 +74,7 @@
  * - 小说排序卡片限制简介和标签高度，修正链接、阅读时长、跨列溢出与筛空后加载不结束的问题
  * - 多页排序对挂起请求设置超时并有限重试，异常时恢复列表，避免重复启动
  * - 页数旁估算作品数量，收藏数上下限、标签、用户和 AI 条件按分组应用或取消，显示命中数和去重合计
- * - 排序后点击“更新结果”可同时提交页数和筛选条件。开启收藏分组后，每组独立更新。
+ * - 点击“开始排序”或“更新结果”后，收藏分组和筛选条件一起生效。分组后可独立更新每组作品。
  * - 各列表按当前页和可访问的末页提供快捷页数。搜索页和收藏页另有 20 和 30 页选项。
  *
  * 本文件依 GNU General Public License v3 授权，与上游保持相同的授权条款。
@@ -7018,10 +7018,10 @@ function artworkSorter(works, settings, isOwnBookmarkPage, following) {
 // 收藏分组只持久化开关和筛选偏好。作品、详情与收藏状态只在当前页面内复用。
 function groupLabels() {
     const rows = [
-        ['收藏分组','取消分组','未收藏','已收藏','原顺序','上一批','下一批','该组暂无作品','加载失败，点击重试','按收藏数排序','加载中…','放弃尚未应用的更改并继续？'],
-        ['Group by bookmark','Ungroup','Not bookmarked','Bookmarked','Original order','Previous','Next','No works in this group','Failed · Retry','By bookmarks','Loading…','Discard unapplied changes?'],
-        ['По закладкам','Разгруппировать','Без закладки','В закладках','Исходный порядок','Назад','Далее','Нет работ','Ошибка · Повторить','По закладкам','Загрузка…','Отменить несохранённые изменения?'],
-        ['ブックマークで分類','分類を解除','未ブックマーク','ブックマーク済み','元の順序','前へ','次へ','作品がありません','取得失敗・再試行','ブックマーク数順','読み込み中…','未適用の変更を破棄しますか？'],
+        ['收藏分组','取消分组并返回普通列表','未收藏','已收藏','原顺序','上一批','下一批','该组暂无作品','加载失败，点击重试','按收藏数排序','加载中…','放弃尚未应用的更改并继续？'],
+        ['Group by bookmark','Return to the ungrouped list','Not bookmarked','Bookmarked','Original order','Previous','Next','No works in this group','Failed · Retry','By bookmarks','Loading…','Discard unapplied changes?'],
+        ['По закладкам','Вернуться к общему списку','Без закладки','В закладках','Исходный порядок','Назад','Далее','Нет работ','Ошибка · Повторить','По закладкам','Загрузка…','Отменить несохранённые изменения?'],
+        ['ブックマークで分類','分類を解除して通常の一覧に戻る','未ブックマーク','ブックマーク済み','元の順序','前へ','次へ','作品がありません','取得失敗・再試行','ブックマーク数順','読み込み中…','未適用の変更を破棄しますか？'],
     ];
     const [enable, disable, unsaved, saved, original, prev, next, empty, retry, bookmarks, loading, discard] = rows[g_language] || rows[1];
     return { enable, disable, unsaved, saved, original, prev, next, empty, retry, bookmarks, loading, discard };
@@ -7034,17 +7034,6 @@ function bookmarkGroupKey(content, page) {
 function groupingEnabled(content, page) {
     try { return localStorage.getItem(bookmarkGroupKey(content, page)) === '1'; }
     catch (err) { return false; }
-}
-
-function toggleBookmarkGroups(content, page, enable, sorted) {
-    try {
-        localStorage.setItem(bookmarkGroupKey(content, page), enable ? '1' : '0');
-    } catch (err) {
-        iLog.w('Cannot save bookmark grouping preference.');
-        return;
-    }
-    if (enable && sorted) rememberSortedView(content, sorted, location.href);
-    location.reload();
 }
 
 function groupNeedsCounts(profile, order) {
@@ -7155,13 +7144,37 @@ function bookmarkGroupProfile(content, page, saved, base) {
         }
         return next;
     }
-    function save(current, order) {
+    function serialize(current, order) {
         const data = { order };
         for (const name of names) data[field(name)] = current[field(name)];
-        try { localStorage.setItem(key, JSON.stringify(data)); }
+        return JSON.stringify(data);
+    }
+    function save(current, order) {
+        try { localStorage.setItem(key, serialize(current, order)); }
         catch (err) { iLog.w('Cannot persist bookmark group preferences.'); }
     }
-    return { profile, order, edit, save, pageKey: field('PageCount') };
+    return { profile, order, key, edit, serialize, save, pageKey: field('PageCount') };
+}
+
+// 两组偏好都写入成功后再启用分组。空间不足时还原已写入的项，允许直接重试。
+function saveGrouping(content, page, enabled, changes = []) {
+    const previous = [];
+    try {
+        for (const [key, value] of changes) {
+            const original = localStorage.getItem(key);
+            localStorage.setItem(key, value);
+            previous.push([key, original]);
+        }
+        localStorage.setItem(bookmarkGroupKey(content, page), enabled ? '1' : '0');
+        return true;
+    } catch (error) {
+        for (const [key, original] of previous.reverse()) {
+            if (original === null) localStorage.removeItem(key);
+            else localStorage.setItem(key, original);
+        }
+        iLog.w('Cannot save bookmark grouping: ' + error);
+        return false;
+    }
 }
 
 function groupButton(text, action) {
@@ -7304,9 +7317,17 @@ async function mountBookmarkGroups(options) {
     const base = readSortProfile(content, page);
     let mounted = false;
     const current = () => location.href === url && grid.isConnected && (!mounted || host.isConnected);
+    // 分组开关属于整页。重建任一面板时也要保留尚未提交的选择。
+    let grouped = true;
+    function setGrouping(checked) {
+        grouped = checked;
+        $(host).find('[data-pp-control="pp-toggle-groups"]').prop('checked', checked).trigger('pp-sync-groups');
+    }
     function ungroup() {
+        if (!current() || grouped) return;
         if (panels.some(item => item.dirty()) && !window.confirm(labels.discard)) return;
-        toggleBookmarkGroups(content, page, false);
+        if (!saveGrouping(content, page, false)) return false;
+        location.reload();
     }
     function panel(saved) {
         const preferences = bookmarkGroupProfile(content, page, saved, base);
@@ -7366,10 +7387,12 @@ async function mountBookmarkGroups(options) {
             line.appendChild(range);
             const binding = {
                 pageRange: list.pageRange,
-                name: root.dataset.group, profile: next.profile, mode: next.mode, ungroup,
+                name: root.dataset.group, profile: next.profile, mode: next.mode, grouped, setGrouping, ungroup,
                 changed(value) { dirty = value; },
-                age(mode) { run({ ...state, mode, first: 1 }); },
-                submit(values) { run({ ...state, profile: preferences.edit(state.profile, values) }); },
+                submit(values, mode) {
+                    const first = mode === state.mode ? state.first : 1;
+                    run({ ...state, mode, first, profile: preferences.edit(state.profile, values) });
+                },
             };
             toolbar.append(SortControls.groupBar(content, page, stats, toolbar, binding));
             return line;
@@ -7410,7 +7433,8 @@ async function mountBookmarkGroups(options) {
                 iLog.w('Bookmark group failed: ' + err);
                 notice.replaceChildren(groupButton(labels.retry, () => run(next)));
                 if (!controls.children.length) {
-                    controls.append(groupButton(labels.disable, ungroup));
+                    const fallback = buildControls(state, { failed: true }, { last: state.first, end: true });
+                    controls.replaceChildren(...fallback.childNodes);
                     heading.textContent = saved ? labels.saved : labels.unsaved;
                 }
             } finally {
@@ -7474,11 +7498,17 @@ function sortControlFieldId(content, suffix, page) {
     return content + (page || getSortProfilePage(content)) + suffix;
 }
 // values 的键为字段后缀，例如 { Enable: false }。
-function saveSortGroupAndReload(content, values, page) {
+function saveSortGroupAndReload(content, values, page, target) {
     Object.keys(values).forEach(function (suffix) {
         GMC.set(sortControlFieldId(content, suffix, page), values[suffix]);
     });
-    GMC.save();
+    if (target && target !== location.href) {
+        // 改变年龄限制时直接进入新的搜索地址，避免先刷新旧地址。
+        GMC.write(null, null, function () { });
+        location.assign(target);
+    } else {
+        GMC.save();
+    }
 }
 // 筛选写入会刷新页面。只为同一标签页的这一次刷新恢复手动排序和排序方式，不改变自动排序开关。
 const resumeKey = 'pp-sorted-filter-reload';
@@ -7629,14 +7659,14 @@ let SortControls = (function () {
     }
 
     // 写入并刷新。立即禁用按钮以防重复保存，写入失败时恢复，使用户可以重试或改用设置面板。
-    function saveAndReload(button, content, values, page, sorted) {
+    function saveAndReload(button, content, values, page, sorted, target = location.href) {
         button.prop('disabled', true);
         if (sorted) {
             delete values.Enable;
-            rememberSortedView(content, sorted, location.href);
+            rememberSortedView(content, sorted, target);
         }
         try {
-            saveSortGroupAndReload(content, values, page);
+            saveSortGroupAndReload(content, values, page, target);
         } catch (e) {
             if (sorted) {
                 try { sessionStorage.removeItem(resumeKey); } catch (err) { /* 禁用会话存储 */ }
@@ -7725,51 +7755,55 @@ let SortControls = (function () {
     const filterLabels = [
         { sorted: '本次排序 %5 件 · 收藏数 %1 件 · 关键词 %2 件 · 用户 %3 件%6 · 合计隐藏 %4 件', other: ' · 其他规则另隐藏 %1 件',
             update: '更新结果', sortedHint: '保存页数和筛选条件，刷新页面并按当前方式排序。',
-            groupHint: '保存页数和筛选条件，只更新本组结果。', clearSorted: '关闭栏内所有筛选条件，保留当前顺序。',
+            groupHint: '保存页数和筛选条件，只更新本组结果。',
+            saveError: '分组设置保存失败，请检查浏览器存储后重试。',
             rangeError: '请输入大于收藏数下限的正整数。',
-            age: '年龄限制', all: '全部', safe: '全年龄', discard: '切换年龄限制将重新搜索并放弃尚未应用的修改。继续吗？',
+            age: '年龄限制', all: '全部', safe: '全年龄',
             onlyAi: '只显示 AI', hideAi: '不显示 AI', selectRule: '请先勾选筛选条件', aiCount: ' · AI 筛选 %1 件',
-            apply: '筛选当前页', cancel: '取消筛选', minimum: '收藏数',
+            cancel: '清空筛选', minimum: '收藏数',
             applied: '已应用', off: '未启用筛选', pending: '更改尚未应用',
             count: '本页隐藏 · 收藏数 %1 件 · 关键词 %2 件 · 用户 %3 件%5 · 合计 %4 件', countHint: '同一作品可命中多项规则，合计只算一次。',
             failed: '本页部分数据获取失败', loading: '筛选中…',
-            hint: '保存到「%1」并刷新。每页独立筛选，保留原顺序。', cancelHint: '关闭本组全部筛选，保留已保存的标签和用户 ID。',
+            hint: '保存到「%1」并刷新。每页独立筛选，保留原顺序。', cancelHint: '取消勾选栏内筛选条件，提交后生效。',
             tagError: '请输入有效的标签关键词或正则表达式。' },
         { sorted: 'Sorted %5 · Bookmarks %1 · Keywords %2 · Users %3%6 · Total hidden %4', other: ' · Other filters hid %1 more',
             update: 'Update results', sortedHint: 'Save the page count and filters and reload with the current sort order.',
-            groupHint: 'Save the page count and filters and update only this group.', clearSorted: 'Clear the filters in this bar and keep the current order.',
+            groupHint: 'Save the page count and filters and update only this group.',
+            saveError: 'Could not save grouping. Check browser storage and try again.',
             rangeError: 'Enter a positive whole number greater than the minimum.',
-            age: 'Age restriction', all: 'All', safe: 'All ages', discard: 'Changing age restriction starts a new search and discards unapplied edits. Continue?',
+            age: 'Age restriction', all: 'All', safe: 'All ages',
             onlyAi: 'AI only', hideAi: 'Hide AI', selectRule: 'Select a filter first', aiCount: ' · AI filter %1',
-            apply: 'Filter this page', cancel: 'Clear filters', minimum: 'Bookmarks',
+            cancel: 'Clear filters', minimum: 'Bookmarks',
             applied: 'Applied', off: 'No filters', pending: 'Unapplied changes',
             count: 'Hidden here · Bookmarks %1 · Keywords %2 · Users %3%5 · Total %4', countHint: 'Each rule counts its matches. The total counts each work once.',
             failed: 'Some data could not be loaded', loading: 'Filtering…',
-            hint: 'Save filters for “%1” and reload in the original order.', cancelHint: 'Disable all filters for this group. Keep saved tags and user IDs.',
+            hint: 'Save filters for “%1” and reload in the original order.', cancelHint: 'Uncheck the filters in this bar. Submit to apply.',
             tagError: 'Enter a valid tag or regular expression.' },
         { sorted: 'В выборке %5 · Закладки %1 · Ключевые слова %2 · Авторы %3%6 · Всего скрыто %4', other: ' · Другие фильтры скрыли ещё %1',
             update: 'Обновить результаты', sortedHint: 'Сохранить число страниц и фильтры и обновить страницу с той же сортировкой.',
-            groupHint: 'Сохранить число страниц и фильтры и обновить только эту группу.', clearSorted: 'Снять фильтры этой панели и сохранить порядок.',
+            groupHint: 'Сохранить число страниц и фильтры и обновить только эту группу.',
+            saveError: 'Не удалось сохранить группировку. Проверьте хранилище браузера и повторите попытку.',
             rangeError: 'Введите положительное целое число больше нижней границы.',
-            age: 'Возраст', all: 'Все', safe: 'Для всех', discard: 'При смене возраста несохранённые изменения пропадут. Продолжить?',
+            age: 'Возраст', all: 'Все', safe: 'Для всех',
             onlyAi: 'Только ИИ', hideAi: 'Скрыть ИИ', selectRule: 'Выберите фильтр', aiCount: ' · Фильтр ИИ %1',
-            apply: 'Фильтровать эту страницу', cancel: 'Снять фильтры', minimum: 'Закладки',
+            cancel: 'Снять фильтры', minimum: 'Закладки',
             applied: 'Применено', off: 'Без фильтров', pending: 'Изменения не применены',
             count: 'Скрыто · Закладки %1 · Ключевые слова %2 · Авторы %3%5 · Всего %4', countHint: 'Работа может соответствовать нескольким правилам, но в итоге учитывается один раз.',
             failed: 'Не все данные загружены', loading: 'Фильтрация…',
-            hint: 'Сохранить фильтры для «%1» и обновить страницу без сортировки.', cancelHint: 'Отключить фильтры группы, сохранив теги и ID.',
+            hint: 'Сохранить фильтры для «%1» и обновить страницу без сортировки.', cancelHint: 'Снять отметки фильтров. Примените изменения для сохранения.',
             tagError: 'Введите тег или регулярное выражение.' },
         { sorted: '並べ替え対象 %5 件 · ブックマーク数 %1 件 · キーワード %2 件 · ユーザー %3 件%6 · 合計非表示 %4 件', other: ' · その他の条件でさらに %1 件',
             update: '結果を更新', sortedHint: 'ページ数と絞り込み条件を保存し、現在の並び順で再読み込みします。',
-            groupHint: 'ページ数と絞り込み条件を保存し、このグループだけを更新します。', clearSorted: 'この欄の条件を解除し、現在の並び順を維持します。',
+            groupHint: 'ページ数と絞り込み条件を保存し、このグループだけを更新します。',
+            saveError: '分類設定を保存できません。ブラウザーのストレージを確認して再試行してください。',
             rangeError: '下限を超える正の整数を入力してください。',
-            age: '年齢制限', all: 'すべて', safe: '全年齢', discard: '年齢制限を変更すると未適用の変更が破棄されます。続けますか？',
+            age: '年齢制限', all: 'すべて', safe: '全年齢',
             onlyAi: 'AI のみ', hideAi: 'AI を除外', selectRule: '条件を選択してください', aiCount: ' · AI 条件 %1 件',
-            apply: 'このページを絞り込む', cancel: '絞り込みを解除', minimum: 'ブックマーク数',
+            cancel: '絞り込みを解除', minimum: 'ブックマーク数',
             applied: '適用中', off: '絞り込みなし', pending: '変更は未適用です',
             count: 'このページで非表示 · ブックマーク数 %1 件 · キーワード %2 件 · ユーザー %3 件%5 · 合計 %4 件', countHint: '複数の条件に一致した作品も合計では1件として数えます。',
             failed: '一部のデータを取得できませんでした', loading: '絞り込み中…',
-            hint: '「%1」に保存して再読み込みします。表示順は変わりません。', cancelHint: '保存済みのタグとユーザー ID を残して、このグループの絞り込みを解除します。',
+            hint: '「%1」に保存して再読み込みします。表示順は変わりません。', cancelHint: 'この欄のチェックを外します。変更は適用後に反映されます。',
             tagError: '有効なタグまたは正規表現を入力してください。' },
     ];
 
@@ -7905,7 +7939,7 @@ let SortControls = (function () {
         if (profile[key('HideByUser')] && parseUserIds(profile[key('HideByUserList')])?.length) saved.push(T.sort_barHideByUser);
         if (hideAi.prop('checked')) saved.push(copy.hideAi);
         if (onlyAi.prop('checked')) saved.push(copy.onlyAi);
-        // 取消筛选只关闭栏内条件。设置面板的额外规则仅计入摘要。
+        // 清空筛选只关闭栏内条件。设置面板的额外规则仅计入摘要。
         const hasBarFilters = saved.length > 0;
         if (sorted) {
             if (profile[key('HideFavorite')] && !sorted.ignoreFavorite) saved.push(T[novel ? 'setting_novelHideFav' : 'setting_hideFav']);
@@ -7919,7 +7953,9 @@ let SortControls = (function () {
         const result = $('<span></span>').attr('id', 'pp-filter-result').attr('title', copy.countHint)
             .attr('aria-live', 'polite').attr('style', 'color:var(--charcoal-text2);');
         const pending = $('<span></span>').attr('id', 'pp-filter-pending').attr('aria-live', 'polite');
-        if (sorted) {
+        if (sorted?.failed) {
+            result.text(copy.failed);
+        } else if (sorted) {
             const other = sorted.total - sorted.primary;
             const aiCount = hideAi.prop('checked') || onlyAi.prop('checked') ? copy.aiCount.replace('%1', sorted.ai || 0) : '';
             const extra = aiCount + (other ? copy.other.replace('%1', other) : '');
@@ -7928,23 +7964,21 @@ let SortControls = (function () {
                 (sorted.unavailable ? ' · ' + copy.failed : ''));
         }
         sorting.append(summary, result, pending);
-        function commit(button, values) {
-            if (binding) binding.submit(values);
-            else saveAndReload(button, content, values, page, sorted);
-        }
-        const updateHint = binding ? copy.groupHint : copy.sortedHint;
-        const applyButton = makeButton('pp-apply-filters', sorted ? copy.update : copy.apply, 'rgb(0, 116, 96)',
-            sorted ? updateHint : copy.hint.replace('%1', () => groupTitle(content, page)));
+        const updateHint = sorted ? copy.sortedHint : copy.hint.replace('%1', () => groupTitle(content, page));
+        const applyButton = makeButton('pp-apply-filters', copy.update, 'rgb(0, 116, 96)', updateHint);
         applyButton.click(() => submit(applyButton, !sorted));
         actions.append(applyButton);
         if (hasBarFilters) {
-            const cancel = makeButton('pp-cancel-filters', copy.cancel, STOP_COLOR, sorted ? copy.clearSorted : copy.cancelHint);
+            const cancel = makeButton('pp-cancel-filters', copy.cancel, STOP_COLOR, copy.cancelHint);
             cancel.click(() => {
-                lastBound('min', savedMin);
-                lastBound('max', savedMax);
-                commit(cancel, {
-                    Enable: false, FavFilter: '0', FavMax: '0', HideByTag: false, HideByUser: false, AiFilter: false, AiOnly: false,
-                });
+                for (const [toggle, input] of rules) {
+                    toggle.prop('checked', false);
+                    input.prop('disabled', true);
+                    input.get(0).setCustomValidity('');
+                }
+                hideAi.prop('checked', false);
+                onlyAi.prop('checked', false);
+                refreshDraft();
             });
             actions.append(cancel);
         }
@@ -7955,35 +7989,30 @@ let SortControls = (function () {
         ]);
         const baseline = snapshot();
         const labels = groupLabels();
-        const groupButtonText = binding ? labels.disable : labels.enable;
-        const toggle = makeButton('pp-toggle-groups', groupButtonText, binding ? STOP_COLOR : START_COLOR, groupButtonText);
-        toggle.click(() => {
-            if (binding) return binding.ungroup();
-            if (snapshot() !== baseline || pageChanged()) {
-                submit(toggle, false);
-                return;
-            }
-            toggleBookmarkGroups(content, page, true, sorted);
+        const grouping = checkbox('pp-toggle-groups', binding?.grouped);
+        const grouped = () => grouping.prop('checked');
+        grouping.on('change', () => {
+            if (binding) binding.setGrouping(grouped());
+            else refreshDraft();
         });
-        actions.append(toggle);
-        // 分组模式下只重新查询当前组。普通模式与 Pixiv 搜索地址联动。
+        grouping.on('pp-sync-groups', refreshDraft);
+        filters.append(labeled(labels.enable, labels.enable, grouping, true));
+
+        const href = location.href;
+        const selected = binding ? binding.mode : new URL(href).searchParams.get('mode');
+        const initialMode = selected === 'safe' || selected === 'r18' ? selected : 'all';
+        let mode = initialMode;
         if (page === 'Search') {
             const group = $('<div></div>').attr('id', 'pp-age-options').attr('role', 'group').attr('aria-label', copy.age);
             group.append($('<span></span>').text(copy.age));
-            const href = location.href;
-            const selected = binding ? binding.mode : new URL(href).searchParams.get('mode');
-            const mode = selected === 'safe' || selected === 'r18' ? selected : 'all';
             for (const [value, title] of [['all', copy.all], ['safe', copy.safe], ['r18', 'R-18']]) {
                 const choice = $('<button type="button"></button>').attr('id', 'pp-age-' + value)
                     .attr('aria-pressed', String(mode === value)).text(title);
                 choice.click(() => {
-                    if (value === mode || location.href !== href) return;
-                    const dirty = snapshot() !== baseline || pageChanged();
-                    if (dirty && !window.confirm(copy.discard)) return;
-                    if (binding) return binding.age(value);
-                    const target = ageSearchUrl(href, value);
-                    rememberSortedView(content, sorted, target);
-                    location.assign(target);
+                    mode = value;
+                    group.find('button').attr('aria-pressed', 'false');
+                    choice.attr('aria-pressed', 'true');
+                    refreshDraft();
                 });
                 group.append(choice);
             }
@@ -7991,9 +8020,18 @@ let SortControls = (function () {
         }
         function refreshDraft() {
             favMax.get(0).setCustomValidity('');
-            const dirty = baseline !== snapshot() || (sorted && pageChanged());
-            if (binding) binding.changed(dirty);
-            pending.text(dirty ? copy.pending : '');
+            const edited = baseline !== snapshot() || mode !== initialMode || (!!sorted && pageChanged());
+            if (binding) {
+                binding.changed(edited);
+                applyButton.attr('title', grouped() ? copy.groupHint : labels.disable);
+            }
+            // 仅筛当前页无法分组。勾选后由“开始排序”校验并提交页数。
+            applyButton.prop('hidden', !sorted && grouped());
+            if (grouped() !== !!binding) {
+                pending.text(copy.pending + ' · ' + (sorted ? copy.update : T.sort_start));
+            } else {
+                pending.text(edited ? copy.pending : '');
+            }
         }
         for (const [toggle, input, label, hint] of rules) {
             filters.append(row().append(labeled(hint, label, toggle, true), input));
@@ -8017,7 +8055,12 @@ let SortControls = (function () {
         refreshDraft();
 
         function submit(button, filterOnly) {
-            if (filterOnly && !hasBarFilters && !rules.some(([toggle]) => toggle.prop('checked')) &&
+            if (location.href !== href || (filterOnly && grouped())) return;
+            if (binding && !grouped()) {
+                if (binding.ungroup() === false) pending.text(copy.saveError);
+                return;
+            }
+            if (filterOnly && mode === initialMode && !hasBarFilters && !rules.some(([toggle]) => toggle.prop('checked')) &&
                 !hideAi.prop('checked') && !onlyAi.prop('checked')) {
                 pending.text(copy.selectRule);
                 return;
@@ -8044,15 +8087,30 @@ let SortControls = (function () {
             }
             lastBound('min', Number(numberText(favFilter)) || savedMin);
             lastBound('max', Number(numberText(favMax)) || savedMax);
-            if (button === toggle) {
+            if (binding) return binding.submit(result.values, mode);
+            const target = mode === initialMode ? href : ageSearchUrl(href, mode);
+            if (!grouped()) return saveAndReload(button, content, result.values, page, sorted, target);
+
+            // 仅切换分组时复用两组各自的偏好，普通列表的设置独立保存。
+            const changes = [];
+            if (baseline !== snapshot() || pageChanged()) {
                 const upper = bookmarkGroupProfile(content, page, false, profile);
-                const lower = bookmarkGroupProfile(content, page, true, profile);
-                upper.save(upper.edit(upper.profile, result.values), sorted?.sortType ?? upper.order);
-                if (pageChanged()) lower.save(lower.edit(lower.profile, { PageCount: result.values.PageCount }), lower.order);
-                toggleBookmarkGroups(content, page, true, sorted);
+                const next = upper.edit(upper.profile, result.values);
+                changes.push([upper.key, upper.serialize(next, sorted?.sortType ?? upper.order)]);
+                if (pageChanged()) {
+                    const lower = bookmarkGroupProfile(content, page, true, profile);
+                    const resized = lower.edit(lower.profile, { PageCount: result.values.PageCount });
+                    changes.push([lower.key, lower.serialize(resized, lower.order)]);
+                }
+            }
+            if (!saveGrouping(content, page, true, changes)) {
+                pending.text(copy.saveError);
                 return;
             }
-            commit(button, result.values);
+            button.prop('disabled', true);
+            rememberSortedView(content, sorted, target);
+            if (target === href) location.reload();
+            else location.assign(target);
         }
         if (binding) {
             // 两套面板保留相同样式，所有 ID 和无障碍引用按组隔离。
