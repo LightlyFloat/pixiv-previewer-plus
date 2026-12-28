@@ -5,7 +5,7 @@
 // @name:zh-CN          Pixiv Previewer Plus
 // @name:zh-TW          Pixiv Previewer Plus
 // @namespace           https://github.com/LightlyFloat/pixiv-previewer-plus
-// @version             4.0.1
+// @version             4.0.2
 // @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数，并可在不排序时按收藏数隐藏当前页的低收藏作品。设置可导出为文件，并导入到其他浏览器。
 // @description:en     Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus extends sorting to user and bookmark pages (illustrations/manga, novels; six setting groups). Without sorting, shows favorite counts on thumbnails of search, following, discovery, user, new works, bookmark and recommendation pages, can hide works below a set count on this page. Settings export/import.
 // @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示し、ソートしない場合も現在のページのお気に入り数が少ない作品を非表示にできます。設定はファイルにエクスポートし、別のブラウザにインポートできます。
@@ -5362,7 +5362,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
         return cards;
     }
 
-    function bindArtworkCards(container) {
+    function bindArtworkCards(container, beginChange) {
         // 监听加入书签点击事件，监听父节点，但是按照 <svg> 节点处理
         $(container).find('.ppBookmarkSvg').parent().on('click', function (ev) {
             if (g_csrfToken == '') {
@@ -5379,11 +5379,13 @@ function PixivSK(callback, templateChecked, onDeferred) {
             let _this = $(this).children('svg:first');
             let illustId = _this.attr('illustId');
             let bookmarkId = _this.attr('bookmarkId');
-            const notifyBookmark = bindGroupBookmarkChange(_this, illustId);
+            const change = beginChange?.(illustId, bookmarkId);
+            if (beginChange && !change) return;
             if (bookmarkId == null || bookmarkId == '') {
                 iLog.i('Add bookmark, illustId: ' + illustId);
                 $.ajax('/ajax/illusts/bookmarks/add', {
                     method: 'POST',
+                    complete: change?.complete,
                     contentType: 'application/json;charset=utf-8',
                     headers: { 'x-csrf-token': g_csrfToken },
                     data: '{"illust_id":"' + illustId + '","restrict":' + restrict + ',"comment":"","tags":[]}',
@@ -5397,7 +5399,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
                         let bookmarkId = data.body.last_bookmark_id;
                         iLog.i('Add bookmark success, bookmarkId is ' + bookmarkId);
                         _this.attr('bookmarkId', bookmarkId);
-                        notifyBookmark(bookmarkId);
+                        change?.save(bookmarkId);
                         _this.find('path').css('fill', 'rgb(255, 64, 96)');
                     }
                 });
@@ -5405,6 +5407,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
                 iLog.i('Delete bookmark, bookmarkId: ' + bookmarkId);
                 $.ajax('/rpc/index.php', {
                     method: 'POST',
+                    complete: change?.complete,
                     headers: { 'x-csrf-token': g_csrfToken },
                     data: { "mode": "delete_illust_bookmark", "bookmark_id": bookmarkId },
                     success: function (data) {
@@ -5416,7 +5419,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
                         }
                         iLog.i('Delete bookmark success.');
                         _this.attr('bookmarkId', '');
-                        notifyBookmark(null);
+                        change?.save(null);
                         _this.find('path:first').css('fill', 'rgb(31, 31, 31)');
                         _this.find('path:last').css('fill', 'rgb(255, 255, 255)');
                     }
@@ -5547,8 +5550,8 @@ function PixivSK(callback, templateChecked, onDeferred) {
         }
         await mountBookmarkGroups({ content: 'illust', source, grid: imageContainer, startPage: currentPage,
             pager: Pages[g_pageType].GetPageSelector(), prepare, render: renderArtworkCards,
-            bind(container) {
-                bindArtworkCards(container);
+            bind(container, beginChange) {
+                bindArtworkCards(container, beginChange);
                 if (g_settings.enablePreview) PixivPreview(container);
             },
             ready: callback,
@@ -5977,13 +5980,24 @@ function PixivNS(callback) {
         return fragment;
     }
 
-    function bindNovelCards(ul) {
+    function bindNovelCards(ul, beginChange) {
         ul.off('click.ppNovel', '.pns-like').on('click.ppNovel', '.pns-like', function () {
             const like = $(this);
-            if (like.attr('disable')) return;
-            const id = like.attr('bookmark-id');
-            if (id) deleteBookmark(like, id);
-            else addBookmark(like, like.attr('novel-id'), 0);
+            if (!g_csrfToken) {
+                iLog.e('No g_csrfToken, failed to add bookmark!');
+                alert('获取 Token 失败，无法添加，请到详情页操作。');
+                return;
+            }
+            const novelId = like.attr('novel-id');
+            const bookmarkId = like.attr('bookmark-id');
+            const change = beginChange?.(novelId, bookmarkId);
+            if (beginChange && !change) return;
+            this.disabled = true;
+            const request = bookmarkId ? deleteBookmark(like, bookmarkId, change) : addBookmark(like, novelId, change);
+            request.always(() => {
+                this.disabled = false;
+                change?.complete();
+            });
             this.blur();
         });
     }
@@ -6000,7 +6014,7 @@ function PixivNS(callback) {
                 return { rows: sortNovel(rows, true, stats, profile, order === -1), stats, details: 0 };
             },
             render: rows => renderNovelCards(rows, template, search),
-            bind: container => bindNovelCards($(container)),
+            bind: (container, beginChange) => bindNovelCards($(container), beginChange),
             ready() { loading = null; },
         });
     }
@@ -6048,24 +6062,16 @@ function PixivNS(callback) {
         if (loading) loading.find('#pp-progress').text(msg);
     }
 
-    function addBookmark(element, novelId, restrict) {
-        if (g_csrfToken == '') {
-            iLog.e('No g_csrfToken, failed to add bookmark!');
-            alert('获取 Token 失败，无法添加，请到详情页操作。');
-            return;
-        }
-        element.attr('disable', 'disable');
-        const notifyBookmark = bindGroupBookmarkChange(element, novelId);
+    function addBookmark(element, novelId, change) {
         iLog.i('add bookmark: ' + novelId);
-        $.ajax('/ajax/novels/bookmarks/add', {
+        return $.ajax('/ajax/novels/bookmarks/add', {
             method: 'POST',
             contentType: 'application/json;charset=utf-8',
             headers: { 'x-csrf-token': g_csrfToken },
-            data: '{"novel_id":"' + novelId + '","restrict":' + restrict + ',"comment":"","tags":[]}',
+            data: JSON.stringify({ novel_id: novelId, restrict: 0, comment: '', tags: [] }),
             success: function (data) {
                 iLog.d('add novel bookmark result: ');
                 iLog.d(data);
-                element.removeAttr('disable');
                 if (data.error) {
                     iLog.e('Server returned an error: ' + data.message);
                     return;
@@ -6073,46 +6079,31 @@ function PixivNS(callback) {
                 let bookmarkId = data.body;
                 iLog.i('Add novel bookmark success, bookmarkId is ' + bookmarkId);
                 element.attr('bookmark-id', bookmarkId);
-                notifyBookmark(bookmarkId);
+                change?.save(bookmarkId);
                 element.find('path:first').css('color', 'rgb(255, 64, 96)');
                 element.find('path:last').css('fill', 'rgb(255, 64, 96)');
-            },
-            error: function () {
-                element.removeAttr('disable');
             }
         });
     }
 
-    function deleteBookmark(element, bookmarkId) {
-        if (g_csrfToken == '') {
-            iLog.e('No g_csrfToken, failed to add bookmark!');
-            alert('获取 Token 失败，无法添加，请到详情页操作。');
-            return;
-        }
-        element.attr('disable', 'disable');
-        const novelId = element.attr('novel-id');
-        const notifyBookmark = bindGroupBookmarkChange(element, novelId);
+    function deleteBookmark(element, bookmarkId, change) {
         iLog.i('delete bookmark: ' + bookmarkId);
-        $.ajax('/ajax/novels/bookmarks/delete', {
+        return $.ajax('/ajax/novels/bookmarks/delete', {
             method: 'POST',
             headers: { 'x-csrf-token': g_csrfToken },
             data: { 'del': 1, 'book_id': bookmarkId },
             success: function (data) {
                 iLog.d('delete novel bookmark result: ');
                 iLog.d(data);
-                element.removeAttr('disable');
                 if (data.error) {
                     iLog.e('Server returned an error: ' + data.message);
                     return;
                 }
                 iLog.i('delete novel bookmark success');
                 element.removeAttr('bookmark-id');
-                notifyBookmark(null);
+                change?.save(null);
                 element.find('path:first').css('color', 'rgb(31, 31, 31)');
                 element.find('path:last').css('fill', 'rgb(255, 255, 255)');
-            },
-            error: function () {
-                element.removeAttr('disable');
             }
         });
     }
@@ -7327,6 +7318,7 @@ async function mountBookmarkGroups(options) {
     const host = document.createElement('div');
     host.id = 'pp-bookmark-groups';
     const panels = [];
+    const pendingBookmarks = new Set();
     const initialMode = new URL(url).searchParams.get('mode') || 'all';
     const base = readSortProfile(content, page);
     let mounted = false;
@@ -7368,7 +7360,7 @@ async function mountBookmarkGroups(options) {
         let running = false;
         let dirty = false;
         let stale = false;
-        let pendingWork = null;
+        const unshown = new Set();
         function progress(n, total) {
             if (!current()) throw new Error('Page changed');
             notice.textContent = labels.loading + ' ' + n + '/' + total;
@@ -7440,14 +7432,17 @@ async function mountBookmarkGroups(options) {
                 }
                 contentGrid.replaceChildren(cards);
                 notice.textContent = result.rows.length ? '' : labels.empty;
-                if (pendingWork && result.rows.includes(pendingWork)) pendingWork = null;
-                if (pendingWork) {
-                    const message = selected.includes(pendingWork) ? labels.filtered : labels.outsideRange;
-                    notice.textContent = message.replace('%1', pendingWork.id);
+                if (unshown.size) {
+                    for (const work of result.rows) unshown.delete(work);
+                    const hidden = Array.from(unshown).pop();
+                    if (hidden) {
+                        const message = selected.includes(hidden) ? labels.filtered : labels.outsideRange;
+                        notice.textContent = message.replace('%1', hidden.id);
+                    }
                 }
                 state = next;
                 if (!initial) preferences.save(state.profile, state.order);
-                if (mounted && options.bind) options.bind(contentGrid);
+                if (mounted && options.bind) options.bind(contentGrid, beginChange);
                 iLog.i('Bookmark group ' + root.dataset.group + ': ' + result.rows.length + '/' + selected.length + ', details ' + result.details + '.');
             } catch (err) {
                 if (!current()) return;
@@ -7469,7 +7464,8 @@ async function mountBookmarkGroups(options) {
             }
         }
         return { run: () => run(state, true), dirty: () => dirty, refresh(work) {
-            pendingWork = !!work.bookmarkData === saved ? work : null;
+            if (!!work.bookmarkData === saved) unshown.add(work);
+            else unshown.delete(work);
             if (running) stale = true;
             else run(state, true);
         } };
@@ -7489,29 +7485,28 @@ async function mountBookmarkGroups(options) {
         host.remove();
         document.getElementById('pp-group-jumps')?.remove();
     }, {once:true});
-    host.addEventListener('pp-bookmark-changed', event => {
-        const {id, bookmark} = event.detail;
-        const work = source.records.get(String(id));
-        if (!work) return;
-        work.bookmarkData = bookmark ? {id:bookmark} : null;
-        work.ppBookmarkChanged = true;
-        for (const panel of panels) panel.refresh(work);
-    });
+    function beginChange(id, bookmarkId) {
+        const work = source.records.get(id);
+        if (!work || pendingBookmarks.has(id) || !current()) return;
+        if (String(work.bookmarkData?.id ?? '') !== (bookmarkId || '')) return;
+        pendingBookmarks.add(id);
+        return {
+            save(bookmark) {
+                work.bookmarkData = bookmark ? { id: bookmark } : null;
+                work.ppBookmarkChanged = true;
+                for (const panel of panels) panel.refresh(work);
+            },
+            complete() { pendingBookmarks.delete(id); },
+        };
+    }
     mounted = true;
     grid.style.display = 'none';
     pager?.hide();
     $('#pp-loading').remove();
-    if (options.bind) options.bind(host.querySelector('.pp-group-grid'));
+    if (options.bind) options.bind(host.querySelector('.pp-group-grid'), beginChange);
     if (options.ready) options.ready();
     await panels[1].run();
     return panels;
-}
-
-function bindGroupBookmarkChange(element, id) {
-    const host = element.get(0)?.closest('#pp-bookmark-groups');
-    return function (bookmark) {
-        if (host) host.dispatchEvent(new CustomEvent('pp-bookmark-changed', {detail: {id, bookmark}}));
-    };
 }
 
 /* ---------------------------------------- 页面内排序控件 ---------------------------------------- */
