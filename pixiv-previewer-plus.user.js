@@ -5,7 +5,7 @@
 // @name:zh-CN          Pixiv Previewer Plus
 // @name:zh-TW          Pixiv Previewer Plus
 // @namespace           https://github.com/LightlyFloat/pixiv-previewer-plus
-// @version             4.0.2
+// @version             4.1.0
 // @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数，并可在不排序时按收藏数隐藏当前页的低收藏作品。设置可导出为文件，并导入到其他浏览器。
 // @description:en     Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus extends sorting to user and bookmark pages (illustrations/manga, novels; six setting groups). Without sorting, shows favorite counts on thumbnails of search, following, discovery, user, new works, bookmark and recommendation pages, can hide works below a set count on this page. Settings export/import.
 // @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示し、ソートしない場合も現在のページのお気に入り数が少ない作品を非表示にできます。設定はファイルにエクスポートし、別のブラウザにインポートできます。
@@ -33,7 +33,7 @@
  * 基线版本：3.8.7
  * 基线获取日期：2026-09-29
  * 基线来源：https://raw.githubusercontent.com/Ocrosoft/PixivPreviewer/master/pixiv%20previewer.user.js
- * 本文件修改日期：2026-12-28
+ * 本文件修改日期：2026-12-29
  * 发布渠道：Greasy Fork 未列出脚本，经发布仓库 https://github.com/LightlyFloat/pixiv-previewer-plus 以 webhook 同步
  *
  * Pixiv Previewer Plus 独立按主版本号、次版本号和修订号发布，当前版本见 @version。
@@ -837,6 +837,7 @@ Texts[Lang.zh_CN] = {
     setting_maxXhr: '收藏数并发（推荐 64）',
     setting_bookmarkCountBadge: '显示收藏数徽章',
     setting_bookmarkCountCacheHours: '收藏数缓存有效期（小时，0 为不缓存）',
+    setting_groupCache: '插画和漫画分组排序复用收藏数（小时，0 为最新数据优先）',
     setting_hideByCountLessThan: '隐藏图片张数少于设定值的作品',
     setting_hideByCountMoreThan: '隐藏图片张数多于设定值的作品',
     // 搜索时过滤值太高
@@ -930,6 +931,7 @@ Texts[Lang.en_US] = {
     setting_maxXhr: 'Bookmark count concurrency (recommended 64)',
     setting_bookmarkCountBadge: 'Show bookmark count badges',
     setting_bookmarkCountCacheHours: 'Bookmark count cache lifetime (hours, 0 disables the cache)',
+    setting_groupCache: 'Reuse bookmark counts in illustration and manga groups (hours, 0 for latest)',
     setting_hideByCountLessThan: 'Hide works with image count less than set value',
     setting_hideByCountMoreThan: 'Hide works with image count more than set value',
     sort_noWork: 'No works to display (%1 works hideen)',
@@ -1021,6 +1023,7 @@ Texts[Lang.ru_RU] = {
     setting_maxXhr: 'Количество закладок (рекомендуется 64)',
     setting_bookmarkCountBadge: 'Показывать значки с количеством закладок',
     setting_bookmarkCountCacheHours: 'Срок хранения кэша количества закладок (часы, 0 отключает кэш)',
+    setting_groupCache: 'Кеш закладок для групп иллюстраций и манги (часы, 0 — свежие данные)',
     setting_hideByCountLessThan: 'Скрыть работы с количеством изображений меньше установленного значения',
     setting_hideByCountMoreThan: 'Скрыть работы с количеством изображений больше установленного значения',
     sort_noWork: 'Нет работ для отображения (%1 works hidden)',
@@ -1111,6 +1114,7 @@ Texts[Lang.ja_JP] = {
     setting_maxXhr: 'ブックマーク数の同時リクエスト数（推奨64）',
     setting_bookmarkCountBadge: 'ブックマーク数バッジを表示',
     setting_bookmarkCountCacheHours: 'ブックマーク数キャッシュの有効期間（時間、0 でキャッシュしない）',
+    setting_groupCache: 'イラスト・漫画グループのブックマーク数再利用（時間、0 で最新優先）',
     setting_hideByCountLessThan: '画像数が設定値未満の作品を非表示',
     setting_hideByCountMoreThan: '画像数が設定値を超える作品を非表示',
     sort_noWork: '表示する作品がありません（%1 作品が非表示）',
@@ -1739,26 +1743,147 @@ async function fetchSortJson(url, credentials, timeoutMs = 15000) {
 
 function sortRetryDelay(value, fallback) {
     if (!value) return fallback;
-    let ms = Number(value) * 1000;
-    if (!Number.isFinite(ms)) ms = Date.parse(value) - Date.now();
-    return ms > 0 ? ms : fallback;
+    const text = String(value).trim();
+    let ms;
+    if (/^\d+$/.test(text)) {
+        ms = Number(text) * 1000;
+    } else if (/^\w{3,9}[, ]/.test(text)) {
+        ms = Date.parse(text) - Date.now();
+    }
+    return Number.isSafeInteger(ms) && ms > 0 ? ms : fallback;
+}
+
+const SORT_COOLDOWN_WAIT_CAP_MS = 15000;
+const SORT_RECOVERY_CHECK_MS = 250;
+
+function createSortCooldown(kind, credentials) {
+    const storageKey = 'pp-sort-' + kind + '-cooldown';
+    let deadline = 0;
+    let recovery = null;
+    let backoffUntil = 0;
+
+    function extend(until) {
+        if (!Number.isSafeInteger(until) || until <= deadline) return;
+        deadline = until;
+        // 每次延长都换一组计数器，旧请求的成功只能影响原来的组。
+        recovery = { active: 0, limit: 1 };
+    }
+
+    function refresh() {
+        try {
+            const stored = localStorage.getItem(storageKey);
+            if (stored === null && recovery?.shared && deadline <= Date.now()) {
+                recovery.limit = Math.max(recovery.limit, 2);
+            }
+            extend(Number(stored));
+            if (recovery && Number(stored) === deadline) recovery.shared = true;
+        } catch (err) {
+            // 禁用站点存储时，排序和徽章仍共享本页的冷却时间。
+        }
+    }
+
+    function remaining(now = Date.now()) {
+        refresh();
+        const wait = Math.max(deadline, backoffUntil) - now;
+        if (wait > 0) return wait;
+        if (recovery && recovery.active >= recovery.limit) return SORT_RECOVERY_CHECK_MS;
+        return 0;
+    }
+
+    function backoff(delay) {
+        backoffUntil = Math.max(backoffUntil, Date.now() + delay);
+    }
+
+    async function request(url, fallback, background, isCurrent) {
+        const waitUntil = Date.now() + SORT_COOLDOWN_WAIT_CAP_MS;
+        while (true) {
+            if (!isCurrent()) throw new Error('Page changed or requests stopped');
+            const now = Date.now();
+            let wait = remaining(now);
+            // 用户点击重试可发起一次恢复探测，自动预加载必须等前台确认恢复。
+            if (!wait && background === true && recovery?.limit === 1) wait = SORT_RECOVERY_CHECK_MS;
+            if (!wait && recovery?.limit === 1 && typeof navigator !== 'undefined' && navigator.locks) {
+                const attempt = await navigator.locks.request(storageKey, { ifAvailable: true }, lock => {
+                    if (!lock || remaining() > 0) return null;
+                    if (!isCurrent()) throw new Error('Page changed or requests stopped');
+                    return send(url, fallback).then(json => ({ json }));
+                });
+                if (attempt) return attempt.json;
+                wait = SORT_RECOVERY_CHECK_MS;
+            }
+            if (!wait) return send(url, fallback);
+            if (background || now + wait > waitUntil) {
+                const error = new Error('Pixiv ' + kind + ' cooldown: retry after ' + Math.ceil(wait / 1000) + 's');
+                error.status = 429;
+                error.cooldownMs = wait;
+                throw error;
+            }
+            await new Promise(resolve => setTimeout(resolve, wait));
+        }
+    }
+    async function send(url, fallback) {
+        const group = recovery;
+        if (group) group.active++;
+        try {
+            const json = await fetchSortJson(url, credentials);
+            if (group && group === recovery && !json?.error && json?.body &&
+                (kind === 'list' || Number.isFinite(json.body.bookmarkCount))) {
+                if (group.limit === 1) {
+                    refresh();
+                    if (group !== recovery) return json;
+                    try {
+                        if (Number(localStorage.getItem(storageKey)) === deadline) localStorage.removeItem(storageKey);
+                    } catch (err) {}
+                }
+                group.limit++;
+                if (group.limit >= 64) recovery = null;
+            }
+            return json;
+        } catch (err) {
+            if (err.status === 429) {
+                refresh();
+                extend(Date.now() + sortRetryDelay(err.retryAfter, fallback));
+                try {
+                    localStorage.setItem(storageKey, String(deadline));
+                    recovery.shared = true;
+                } catch (storageError) {}
+            }
+            throw err;
+        } finally {
+            if (group) group.active--;
+            if (group && group === recovery && group.limit === 1) backoff(fallback);
+        }
+    }
+
+    return { remaining, request, backoff, capacity: () => recovery?.limit ?? 64 };
+}
+
+const detailCooldown = createSortCooldown('detail', 'omit');
+const listCooldown = createSortCooldown('list', 'include');
+
+function sortCooldownRemaining(kind) {
+    if (kind === 'detail') return detailCooldown.remaining();
+    if (kind === 'list') return listCooldown.remaining();
+    return 0;
 }
 
 // 搜索、用户和收藏列表共用，只有完整的成功响应才能进入排序。
-async function fetchPixivListJson(url) {
+async function fetchPixivListJson(url, background = false) {
     const pageUrl = location.href;
+    const isCurrent = () => location.href === pageUrl;
     for (let attempt = 1; ; attempt++) {
-        if (location.href !== pageUrl) throw new Error('Page changed');
         let json;
         try {
-            json = await fetchSortJson(url, 'include');
+            json = await listCooldown.request(url, 1000 * attempt, background, isCurrent);
         } catch (err) {
-            const delay = sortRetryDelay(err.retryAfter, 1000 * attempt);
-            if (attempt >= 3 || delay > 15000 || (err.status && err.status !== 429 && err.status < 500)) {
-                throw err;
+            if (background || err.cooldownMs || !isCurrent() || attempt >= 3 ||
+                (err.status && err.status !== 429 && err.status < 500)) throw err;
+            if (err.status !== 429) {
+                const delay = sortRetryDelay(err.retryAfter, 1000 * attempt);
+                if (delay > SORT_COOLDOWN_WAIT_CAP_MS) throw err;
+                await new Promise(resolve => setTimeout(resolve, delay));
             }
             iLog.w('List request failed: ' + err + ', retry ' + attempt + '/2.');
-            await new Promise(resolve => setTimeout(resolve, delay));
             continue;
         }
         if (!json || json.error || !json.body) throw new Error('API error: ' + (json && json.message));
@@ -3558,6 +3683,12 @@ function gmcInit() {
                 type: 'text',
                 default: 24,
             },
+            groupCacheHours: {
+                label: Texts[g_language].setting_groupCache,
+                type: 'select',
+                options: ['0', '1', '24'],
+                default: '0',
+            },
             logLevel: {
                 label: Texts[g_language].setting_logLevel,
                 type: 'select',
@@ -4722,13 +4853,14 @@ function PixivSK(callback, templateChecked, onDeferred) {
         GetBookmarkCountUsingFetch(0);
     }
 
-    async function getFollowingOfType(userId, type) {
+    async function getFollowingOfType(userId, type, task) {
         const ids = [];
         const limit = 100;
         for (let offset = 0; ; offset += limit) {
             if (location.href !== sortUrl) throw new Error('Page changed');
+            if (task) await task.checkpoint('list');
             const json = await fetchPixivListJson('/ajax/user/' + userId + '/following?offset=' + offset +
-                '&limit=' + limit + '&rest=' + type);
+                '&limit=' + limit + '&rest=' + type, task?.background);
             const users = json.body.users;
             if (!Array.isArray(users)) throw new Error('Invalid following list');
             ids.push(...users.map(user => user.userId));
@@ -4736,15 +4868,16 @@ function PixivSK(callback, templateChecked, onDeferred) {
         }
     }
 
-    async function getFollowingOfCurrentUser() {
+    async function getFollowingOfCurrentUser(task) {
         const userId = dataLayer[0].user_id;
         const key = 'followingOfUid-' + userId;
         const saved = GetLocalStorage(key);
         if (saved && saved !== 'null') return JSON.parse(saved);
         $('#pp-progress').text(Texts[g_language].sort_getPublicFollowing);
-        const visible = await getFollowingOfType(userId, 'show');
+        const visible = await getFollowingOfType(userId, 'show', task);
         $('#pp-progress').text(Texts[g_language].sort_getPrivateFollowing);
-        const following = visible.concat(await getFollowingOfType(userId, 'hide'));
+        const following = visible.concat(await getFollowingOfType(userId, 'hide', task));
+        if (task) await task.checkpoint();
         SetLocalStorage(key, following);
         return following;
     }
@@ -4832,7 +4965,8 @@ function PixivSK(callback, templateChecked, onDeferred) {
         // 子标签相同，只是首屏之外不会懒加载。若照常计时，打开主页 10 秒后排序就被跳过。
         // 等待期间经 onDeferred 先启用预览，避免用户不往下滚动时整页都没有预览。
         let waited = 0;
-        let waitTemplate = setInterval(function () {
+        let waitTemplate;
+        function checkTemplate(fromTimer) {
             if (location.href !== sortUrl || $('#pp-loading').length || $('#pp-cancel-sort').length) {
                 clearInterval(waitTemplate);
                 return;
@@ -4840,9 +4974,11 @@ function PixivSK(callback, templateChecked, onDeferred) {
             if (document.visibilityState === 'hidden') return;
             Pages[g_pageType].ProcessPageElements();
             const grid = Pages[g_pageType].GetImageListContainer();
+            // 立即检查不消耗等待预算，只有轮询回调代表已等待的 500 毫秒。
+            waited += fromTimer ? 500 : 0;
             if (readyArtworkCard(grid)) {
                 clearInterval(waitTemplate);
-                iLog.i('Card template ready after ' + (waited + 500) + 'ms.');
+                iLog.i('Card template ready after ' + waited + 'ms.');
                 PixivSK(callback, true, onDeferred);
                 return;
             }
@@ -4863,7 +4999,6 @@ function PixivSK(callback, templateChecked, onDeferred) {
                     return;
                 }
             }
-            waited += 500;
             if (waited >= 10000) {
                 clearInterval(waitTemplate);
                 showSortFailure(grid, 'No usable card template after 10s', () => PixivSK(callback, false, onDeferred));
@@ -4871,7 +5006,12 @@ function PixivSK(callback, templateChecked, onDeferred) {
                     callback();
                 }
             }
+        }
+        // 先建好计时器，立即调用时若已就绪可正确清除它。
+        waitTemplate = setInterval(function () {
+            checkTemplate(true);
         }, 500);
+        checkTemplate(false);
         return;
     }
     let imageContainer = Pages[g_pageType].GetImageListContainer();
@@ -5072,39 +5212,24 @@ function PixivSK(callback, templateChecked, onDeferred) {
     const FETCH_MAX_ATTEMPTS = 6;
     const FETCH_BASE_DELAY = 800;
     const FETCH_MIN_CONCURRENCY = 4;
-    let throttleUntil = 0;
     let effectiveMaxXhr = Number.isSafeInteger(g_maxXhr) && g_maxXhr > 0 ? Math.min(64, g_maxXhr) : 64;
     let stopDetails = false;
     let rateLimitHits = 0;
     let networkErrors = 0;
 
-    let sleep = function (ms) {
-        return new Promise(function (resolve) { setTimeout(resolve, ms); });
-    }
-
-    // 全局退避：一个请求被限流说明服务端已在拒绝，其余并发请求一并等待。
-    let scheduleBackoff = function (attempt, retryAfterHeader) {
-        // Retry-After 优先，否则指数退避。加随机量避免同一批请求同时重试。
-        let delay = sortRetryDelay(retryAfterHeader, FETCH_BASE_DELAY * Math.pow(2, attempt - 1));
-        if (delay > 15000) {
-            stopDetails = true;
-            return;
-        }
-        delay += Math.floor(Math.random() * 300);
-        throttleUntil = Math.max(throttleUntil, Date.now() + delay);
-    }
-
-    // 取回单件作品详情。429、5xx 与网络层失败退避重试，其余状态码视为不可恢复。
-    let fetchIllustDetail = async function (illustId) {
+    let fetchIllustDetail = async function (illustId, background = false) {
+        const url = 'https://www.pixiv.net/ajax/illust/' + illustId;
+        const isCurrent = () => !stopDetails && location.href === sortUrl;
         for (let attempt = 1; attempt <= FETCH_MAX_ATTEMPTS; attempt++) {
-            let wait = throttleUntil - Date.now();
-            if (wait > 0) {
-                await sleep(wait);
-            }
-            if (stopDetails || location.href !== sortUrl) throw new Error('Detail requests stopped');
+            const fallback = FETCH_BASE_DELAY * Math.pow(2, attempt - 1) + Math.floor(Math.random() * 300);
             try {
-                return await fetchSortJson('https://www.pixiv.net/ajax/illust/' + illustId, 'omit');
+                return await detailCooldown.request(url, fallback, background, isCurrent);
             } catch (err) {
+                if (!isCurrent()) throw err;
+                if (err.cooldownMs) {
+                    if (!background && err.cooldownMs > SORT_COOLDOWN_WAIT_CAP_MS) stopDetails = true;
+                    throw err;
+                }
                 if (err.status === 429) {
                     ++rateLimitHits;
                     if (effectiveMaxXhr > FETCH_MIN_CONCURRENCY) {
@@ -5116,8 +5241,15 @@ function PixivSK(callback, templateChecked, onDeferred) {
                 } else if (!err.status) {
                     ++networkErrors;
                 }
-                if (attempt === FETCH_MAX_ATTEMPTS || err.name === 'AbortError') throw err;
-                scheduleBackoff(attempt, err.retryAfter);
+                if (background || attempt === FETCH_MAX_ATTEMPTS || err.name === 'AbortError') throw err;
+                if (err.status !== 429) {
+                    const delay = sortRetryDelay(err.retryAfter, fallback);
+                    if (delay > SORT_COOLDOWN_WAIT_CAP_MS) {
+                        stopDetails = true;
+                        throw err;
+                    }
+                    detailCooldown.backoff(delay);
+                }
             }
         }
     }
@@ -5528,27 +5660,37 @@ function PixivSK(callback, templateChecked, onDeferred) {
         const lookup = groupLookup('illust', sortSource, page => getArtworkAjaxUrl(currentSearchWord, page,
             currentApiType, useLegacyArtworkUrlRule), sortUrl);
         const source = bookmarkGroupSource(lookup, isOwnBookmarkPage);
-        let following;
-        const followed = () => following || (following = getFollowingOfCurrentUser().catch(err => {
-            following = null;
-            throw err;
-        }));
-        // 两组切换数值排序时沿用同一个并发上限与退避状态。
-        let queue = Promise.resolve();
-        async function prepare(rows, profile, order, progress) {
+        const pending = new Map();
+        const cache = groupCountCache();
+        async function detail(id, task) {
+            const key = String(id);
+            while (!pending.has(key) && pending.size >= effectiveMaxXhr) {
+                // 失败由原请求报告。等到有空位后，重新检查是否仍需发送。
+                await Promise.race(pending.values()).catch(() => {});
+                await task.checkpoint();
+            }
+            if (!pending.has(key)) {
+                const request = fetchIllustDetail(id, task.background).then(json => {
+                    if (!json?.error) cache?.save(key, json?.body?.bookmarkCount);
+                    return json;
+                }).finally(() => pending.delete(key));
+                pending.set(key, request);
+            }
+            return pending.get(key);
+        }
+        async function prepare(rows, profile, order, progress, task) {
             let details = 0;
             if (groupNeedsCounts(profile, order)) {
-                const load = queue.then(() => {
-                    stopDetails = false;
-                    return loadGroupDetails(rows, fetchIllustDetail, () => effectiveMaxXhr, progress);
-                });
-                queue = load.catch(() => {});
-                details = await load;
+                if (!task.background) stopDetails = false;
+                const capacity = () => Math.min(effectiveMaxXhr, detailCooldown.capacity());
+                details = await loadGroupDetails(rows, detail, capacity, progress, order, task, cache);
             }
-            const result = await artworkSorter(rows, profile, true, followed)(order);
+            await task.checkpoint();
+            task.report(0, 0, 'sorting');
+            const result = await artworkSorter(rows, profile, true, () => getFollowingOfCurrentUser(task))(order);
             return { ...result, details };
         }
-        await mountBookmarkGroups({ content: 'illust', source, grid: imageContainer, startPage: currentPage,
+        await mountBookmarkGroups({ content: 'illust', source, cache, grid: imageContainer, startPage: currentPage,
             pager: Pages[g_pageType].GetPageSelector(), prepare, render: renderArtworkCards,
             bind(container, beginChange) {
                 bindArtworkCards(container, beginChange);
@@ -6009,7 +6151,8 @@ function PixivNS(callback) {
         const source = bookmarkGroupSource(lookup, own);
         await mountBookmarkGroups({ content: 'novel', source, grid: activeGrid[0], startPage: first,
             pager: search ? Pages[PageType.NovelSearch].GetPageSelector() : findWorksGridCommon().pageSelector,
-            prepare(rows, profile, order) {
+            prepare(rows, profile, order, progress) {
+                progress(0, 0, 'sorting');
                 const stats = {};
                 return { rows: sortNovel(rows, true, stats, profile, order === -1), stats, details: 0 };
             },
@@ -6560,7 +6703,7 @@ let BookmarkCountBadge = (function () {
     let failed = new Set();
     let active = 0;
     let concurrency = 64;
-    let throttleUntil = 0;
+    let retryTimer = null;
     let ttlSeconds = 0;
     // 每次启动递增。站内跳转后丢弃上一个页面的在途结果，避免把旧页面的计数写到新页面。
     let runId = 0;
@@ -6768,15 +6911,21 @@ let BookmarkCountBadge = (function () {
 
     function pump() {
         while (active < concurrency && queue.length > 0) {
-            let wait = throttleUntil - Date.now();
+            const wait = detailCooldown.remaining();
             if (wait > 0) {
-                setTimeout(pump, wait);
+                if (retryTimer === null) {
+                    retryTimer = setTimeout(function () {
+                        retryTimer = null;
+                        pump();
+                    }, Math.min(wait, SORT_COOLDOWN_WAIT_CAP_MS));
+                }
                 return;
             }
             let item = queue.shift();
             let reqRun = runId;
             active++;
-            fetchSortJson('/ajax/illust/' + item.id, 'omit').then(function (json) {
+            const fallback = 800 * Math.pow(2, item.attempt - 1) + Math.floor(Math.random() * 300);
+            detailCooldown.request('/ajax/illust/' + item.id, fallback, false, () => reqRun === runId).then(function (json) {
                 if (reqRun !== runId) {
                     return;
                 }
@@ -6800,12 +6949,13 @@ let BookmarkCountBadge = (function () {
                 }
                 // 连接被关闭时 fetch 以 TypeError reject，与 429 同属可恢复的瞬时故障。
                 const retry = err instanceof TypeError || err.status === 429 || err.status >= 500;
-                const delay = sortRetryDelay(err.retryAfter, 800 * Math.pow(2, item.attempt - 1));
-                if (retry && delay <= 15000 && item.attempt < MAX_ATTEMPTS) {
-                    if (err && err.status === 429) {
+                const delay = sortRetryDelay(err.retryAfter, fallback);
+                if (retry && !err.cooldownMs && delay <= SORT_COOLDOWN_WAIT_CAP_MS && item.attempt < MAX_ATTEMPTS) {
+                    if (err.status === 429) {
                         concurrency = Math.max(MIN_CONCURRENCY, Math.floor(concurrency / 2));
+                    } else {
+                        detailCooldown.backoff(delay);
                     }
-                    throttleUntil = Math.max(throttleUntil, Date.now() + delay + Math.floor(Math.random() * 300));
                     item.attempt++;
                     queue.push(item);
                     return;
@@ -6879,7 +7029,8 @@ let BookmarkCountBadge = (function () {
         pending = new Set();
         failed = new Set();
         active = 0;
-        throttleUntil = 0;
+        clearTimeout(retryTimer);
+        retryTimer = null;
     }
 
     function start() {
@@ -7010,7 +7161,67 @@ function artworkSorter(works, settings, isOwnBookmarkPage, following) {
     };
 }
 
-// 收藏分组只持久化开关和筛选偏好。作品、详情与收藏状态只在当前页面内复用。
+function groupAccount() {
+    const id = typeof dataLayer === 'undefined' ? null : dataLayer?.[0]?.user_id;
+    return id ? String(id) : '';
+}
+
+// 只保留匿名详情返回的收藏数。成员、可见性和个人收藏状态始终来自列表。
+function groupCountCache() {
+    const account = groupAccount();
+    const hours = Math.min(g_settings.groupCacheHours, g_settings.bookmarkCountCacheHours);
+    if (!account || !(hours > 0) || ![1, 24].includes(g_settings.groupCacheHours)) return null;
+    const ttl = hours * 3600000;
+    const key = 'pp-group-counts-v1:' + account;
+    const updates = new Map();
+    let timer;
+    function read() {
+        const entries = new Map();
+        try {
+            const stored = JSON.parse(localStorage.getItem(key) || '[]');
+            const now = Date.now();
+            if (Array.isArray(stored)) {
+                for (const row of stored) {
+                    if (!Array.isArray(row)) continue;
+                    const [id, count, time] = row;
+                    if (typeof id === 'string' && Number.isSafeInteger(count) && count >= 0 &&
+                        Number.isSafeInteger(time) && time <= now && now - time < ttl) {
+                        entries.set(id, row);
+                    }
+                }
+            }
+        } catch (error) {
+            iLog.w('Cannot read grouped bookmark counts.');
+        }
+        return entries;
+    }
+    function flush() {
+        timer = null;
+        if (!updates.size || groupAccount() !== account) return;
+        const entries = read();
+        for (const [id, row] of updates) {
+            if (!entries.has(id) || entries.get(id)[2] <= row[2]) entries.set(id, row);
+        }
+        updates.clear();
+        const latest = Array.from(entries.values()).sort((a, b) => b[2] - a[2]).slice(0, 6000);
+        try {
+            localStorage.setItem(key, JSON.stringify(latest));
+        } catch (error) {
+            iLog.w('Cannot persist grouped bookmark counts.');
+        }
+    }
+    function save(id, count) {
+        if (!Number.isSafeInteger(count) || count < 0 || groupAccount() !== account) return;
+        updates.set(id, [id, count, Date.now()]);
+        if (!timer) timer = setTimeout(() => {
+            if (typeof navigator !== 'undefined' && navigator.locks) {
+                navigator.locks.request(key, flush).catch(flush);
+            } else flush();
+        }, 500);
+    }
+    return { read, save, ttl };
+}
+
 function groupLabels() {
     const rows = [
         ['收藏分组','取消分组并返回普通列表','未收藏','已收藏','原顺序','上一批','下一批','该组暂无作品','加载失败，点击重试','按收藏数排序','加载中…','放弃尚未应用的更改并继续？'],
@@ -7026,7 +7237,16 @@ function groupLabels() {
         ['作品 %1 はこのグループの取得範囲外です。ページ範囲を確認して結果を更新してください。', '作品 %1 はこのグループのフィルターで非表示になっています。'],
     ];
     const [outsideRange, filtered] = messages[g_language] || messages[1];
-    return { enable, disable, unsaved, saved, original, prev, next, empty, retry, bookmarks, loading, discard, outsideRange, filtered };
+    const preloadText = [
+        ['预加载下一批','切换标签页后继续加载本页','列表','详情','预排序中','已就绪','已暂停','等待当前操作','限流，稍后重试','预加载失败，点击重试','已到末页','含缓存数据','按最新数据重新查询'],
+        ['Preload next batch','Continue loading this page in the background','Pages','Details','Sorting','Ready','Paused','Waiting for current work','Rate limited, retry later','Preload failed, retry','Last page','Cached data','Refresh with latest data'],
+        ['Загрузить следующую группу','Продолжить загрузку в фоне','Страницы','Данные','Сортировка','Готово','Пауза','Ожидание','Лимит запросов','Повторить загрузку','Последняя страница','Данные из кеша','Обновить данные'],
+        ['次の範囲を先読み','タブを離れても読み込む','ページ','詳細','並べ替え中','準備完了','一時停止','処理待ち','アクセス制限中','先読み失敗、再試行','最終ページ','キャッシュ使用','最新情報を再取得'],
+    ];
+    const [preload, away, list, detail, sorting, ready, paused, waiting, limited, retryPreload, end, cached, refresh] =
+        preloadText[g_language] || preloadText[1];
+    return { enable, disable, unsaved, saved, original, prev, next, empty, retry, bookmarks, loading, discard,
+        outsideRange, filtered, preload, away, list, detail, sorting, ready, paused, waiting, limited, retryPreload, end, cached, refresh };
 }
 
 function bookmarkGroupKey(content, page) {
@@ -7046,34 +7266,51 @@ function groupNeedsCounts(profile, order) {
 function bookmarkGroupSource(fetchPage, ownBookmarks) {
     const pages = new Map();
     const records = new Map();
-    async function load(first, count, mode, progress) {
+    async function load(first, count, mode, progress, task) {
         const rows = new Map();
+        // 强制刷新先单独取数。全部完成后再替换共享列表，失败时仍可对原结果翻页。
+        const requests = task.force ? new Map() : pages;
         let pageRange = null;
         let end = false;
         let last = first;
         for (let offset = 0; offset < count; offset++) {
             last = first + offset;
             const key = mode + '/' + last;
-            if (!pages.has(key)) {
-                progress(offset + 1, count);
-                const request = fetchPage(last, mode).catch(error => {
-                    pages.delete(key);
+            if (!requests.has(key)) await task.checkpoint('list');
+            if (!requests.has(key)) {
+                progress(offset, count, 'list');
+                const request = fetchPage(last, mode, task).catch(error => {
+                    if (requests.get(key) === request) requests.delete(key);
                     throw error;
                 });
-                pages.set(key, request);
+                requests.set(key, request);
             }
-            const result = await pages.get(key);
+            const request = requests.get(key);
+            const result = await request;
+            if (requests.get(key) !== request) throw new Error('Group list refreshed');
             if (!pageRange && result.pageRange) pageRange = { ...result.pageRange, first };
             for (const work of result.rows) {
                 if (!work?.id || work.isMasked) continue;
                 const id = String(work.id);
-                if (!records.has(id)) records.set(id, work);
-                rows.set(id, records.get(id));
+                const previous = records.get(id);
+                if (task.force && previous?.ppBookmarkChanged) {
+                    work.bookmarkData = previous.bookmarkData;
+                    work.ppBookmarkChanged = true;
+                }
+                if (!task.force && !previous) records.set(id, work);
+                rows.set(id, task.force ? work : records.get(id));
             }
             end = result.end || !result.rows.length;
+            progress(offset + 1, end ? offset + 1 : count, 'list');
             if (end) break;
         }
-        return { works: [...rows.values()], end, last, pageRange };
+        function commit() {
+            if (!task.force) return;
+            for (const [key, request] of requests) pages.set(key, request);
+            for (const [id, work] of rows) records.set(id, work);
+            task.commitProfile?.();
+        }
+        return { works: [...rows.values()], end, last, pageRange, commit };
     }
     function select(works, saved) {
         return works.filter(work => {
@@ -7084,30 +7321,58 @@ function bookmarkGroupSource(fetchPage, ownBookmarks) {
     return { load, select, records };
 }
 
-async function loadGroupDetails(rows, fetchDetail, concurrency, progress) {
-    const missing = rows.filter(row => !row.ppDetailsLoaded && (!Number.isFinite(row.bookmarkCount) ||
-        !Number.isFinite(row.likeCount) || !Number.isFinite(row.viewCount)));
+async function loadGroupDetails(rows, fetchDetail, concurrency, progress, order, task, cache) {
+    const metric = ['bookmarkCount', 'likeCount', 'viewCount'][order] || 'bookmarkCount';
+    const history = cache && !task.force && metric === 'bookmarkCount' ? cache.read() : null;
+    const { favFilter, favMax } = task.target.profile;
+    for (const work of rows) {
+        if (cache && work.ppFetchedAt && (work.ppFetchedAt > Date.now() || Date.now() - work.ppFetchedAt >= cache.ttl)) {
+            delete work.bookmarkCount;
+            delete work.ppFetchedAt;
+        }
+        if (work.ppCachedAt) {
+            delete work.bookmarkCount;
+            delete work.ppCachedAt;
+        }
+        if (!history || work.ppBookmarkChanged || Number.isFinite(work.bookmarkCount)) continue;
+        const entry = history.get(String(work.id));
+        if (!entry) continue;
+        const [, count, time] = entry;
+        if ((favFilter > 0 && Math.abs(count - favFilter) <= 9) || (favMax > 0 && Math.abs(count - favMax) <= 9)) continue;
+        work.bookmarkCount = count;
+        work.ppCachedAt = time;
+        task.oldest = Math.min(task.oldest, time);
+        task.cached++;
+    }
+    const missing = rows.filter(row => !Number.isFinite(row.bookmarkCount) || !Number.isFinite(row[metric]));
+    let completed = rows.length - missing.length;
+    progress(completed, rows.length, 'detail');
     for (let i = 0; i < missing.length; ) {
-        progress(i, missing.length);
-        const batch = missing.slice(i, i + concurrency());
-        let failed = 0;
+        await task.checkpoint('detail');
+        const limit = task.background ? Math.min(4, concurrency()) : concurrency();
+        const batch = missing.slice(i, i + limit);
+        let failure;
         await Promise.all(batch.map(async work => {
             try {
-                const json = await fetchDetail(work.id);
+                const json = await fetchDetail(work.id, task);
                 const body = json?.body;
-                if (json?.error || !Number.isFinite(body?.bookmarkCount)) throw new Error('Missing count');
-                work.bookmarkCount = body.bookmarkCount;
-                work.likeCount = body.likeCount;
-                work.viewCount = body.viewCount;
-                work.ppDetailsLoaded = true;
+                if (json?.error || !Number.isFinite(body?.bookmarkCount) || !Number.isFinite(body[metric])) {
+                    throw new Error('Missing ' + metric);
+                }
+                for (const field of ['bookmarkCount', 'likeCount', 'viewCount']) {
+                    if (Number.isFinite(body[field])) work[field] = body[field];
+                }
                 work.bookmarkCountUnavailable = false;
+                work.ppFetchedAt = Date.now();
+                completed++;
             } catch (err) {
-                work.bookmarkCountUnavailable = true;
-                failed++;
+                failure = err;
             }
         }));
         i += batch.length;
-        if (failed === batch.length && (i < missing.length || i === batch.length)) throw new Error('Artwork details unavailable');
+        progress(completed, rows.length, 'detail');
+        if (failure) throw failure;
+        if (task.background === 'manual') task.background = true;
     }
     return missing.length;
 }
@@ -7201,11 +7466,11 @@ function groupListUrl(url, mode) {
 function groupLookup(content, src, fetchSearch, pageUrl) {
     const novel = content === 'novel';
     const size = worksPerPage(content, src.kind === 'search' ? 'Search' : 'Member');
-    let ids;
-    return async function fetchGroupPage(page, mode) {
+    let profileIds;
+    return async function fetchGroupPage(page, mode, task) {
         if (location.href !== pageUrl) throw new Error('Page changed');
         if (src.kind === 'search') {
-            const json = await fetchPixivListJson(groupListUrl(fetchSearch(page), mode));
+            const json = await fetchPixivListJson(groupListUrl(fetchSearch(page), mode), task.background);
             const list = novel ? json.body.novel : json.body.illustManga || json.body.manga || json.body.illust;
             if (!Array.isArray(list?.data)) throw new Error('Invalid search list');
             const pageRange = searchPageRange(content, page, list);
@@ -7215,10 +7480,16 @@ function groupLookup(content, src, fetchSearch, pageUrl) {
         const lang = (document.documentElement.lang || 'zh').split('-')[0];
         const offset = (page - 1) * size;
         if (src.kind === 'user') {
+            let ids = task.force ? task.profileIds : profileIds;
             if (!ids) {
-                const { body } = await fetchPixivListJson(root + '/profile/all?lang=' + lang);
+                const { body } = await fetchPixivListJson(root + '/profile/all?lang=' + lang, task.background);
                 const categories = novel ? ['novels'] : src.categories;
                 ids = categories.flatMap(key => Object.keys(body[key] || {})).sort((a,b) => Number(b) - Number(a));
+                if (task.force) {
+                    task.profileIds = ids;
+                    task.commitProfile = () => { profileIds = ids; };
+                } else profileIds = ids;
+                await task.checkpoint('list');
             }
             const pageRange = listPageRange(page, ids.length, size);
             const batch = ids.slice(offset, offset + size);
@@ -7230,7 +7501,7 @@ function groupLookup(content, src, fetchSearch, pageUrl) {
                 params.set('is_first_page','0');
             }
             if (location.href !== pageUrl) throw new Error('Page changed');
-            const { body } = await fetchPixivListJson(root + '/profile/' + (novel ? 'novels' : 'illusts') + '?' + params);
+            const { body } = await fetchPixivListJson(root + '/profile/' + (novel ? 'novels' : 'illusts') + '?' + params, task.background);
             if (!body.works) throw new Error('Invalid profile list');
             return { rows: batch.map(id => body.works[id]).filter(Boolean), end: offset + size >= ids.length, pageRange };
         }
@@ -7245,7 +7516,7 @@ function groupLookup(content, src, fetchSearch, pageUrl) {
             params.set('order', src.order);
             params.set('mode', src.mode);
         }
-        const { body } = await fetchPixivListJson(root + '/' + endpoint + '?' + params);
+        const { body } = await fetchPixivListJson(root + '/' + endpoint + '?' + params, task.background);
         if (!Array.isArray(body.works)) throw new Error('Invalid list');
         return { rows: body.works, end: offset + size >= body.total, pageRange: listPageRange(page, body.total, size) };
     };
@@ -7298,6 +7569,11 @@ function installGroupStyle() {
         '.pp-group-button:disabled{opacity:.55;cursor:default}',
         '.pp-bookmark-group[aria-busy=true] .pp-group-controls{opacity:.65}',
         '.pp-group-note:not(:empty){padding:14px 0;color:var(--charcoal-text1)}',
+        '.pp-preload{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:8px 0 14px;color:var(--charcoal-text1);font-size:14px}',
+        '.pp-preload label{display:flex;align-items:center;gap:5px;cursor:pointer}',
+        '.pp-preload input,.pp-preload progress{accent-color:#007460}',
+        '.pp-preload progress{width:clamp(90px,15vw,180px);height:10px}',
+        '.pp-preload-status{font-variant-numeric:tabular-nums}',
         '.pp-group-grid.pp-sorted-grid>li{display:list-item!important}',
         '#pp-group-jumps{position:fixed;bottom:48px;right:18px;z-index:10000;display:flex;flex-direction:column;gap:5px}',
         '#pp-group-jumps button{border-radius:18px;background:#262932;color:#fff;border:1px solid #767985;box-shadow:0 2px 5px #0003;font-weight:600;font-size:13px;min-height:34px}',
@@ -7319,10 +7595,19 @@ async function mountBookmarkGroups(options) {
     host.id = 'pp-bookmark-groups';
     const panels = [];
     const pendingBookmarks = new Set();
+    const away = document.createElement('input');
+    away.type = 'checkbox';
+    away.className = 'pp-preload-away';
+    const awayLabel = document.createElement('label');
+    awayLabel.append(away, labels.away);
+    let activePanel = null;
+    let foreground = 0;
+    let initialized = false;
+    const owner = groupAccount();
     const initialMode = new URL(url).searchParams.get('mode') || 'all';
     const base = readSortProfile(content, page);
     let mounted = false;
-    const current = () => location.href === url && grid.isConnected && (!mounted || host.isConnected);
+    const current = () => location.href === url && grid.isConnected && (!mounted || host.isConnected) && owner === groupAccount();
     // 分组开关属于整页。重建任一面板时也要保留尚未提交的选择。
     let grouped = true;
     function setGrouping(checked) {
@@ -7354,17 +7639,143 @@ async function mountBookmarkGroups(options) {
         const notice = document.createElement('div');
         notice.className = 'pp-group-note';
         notice.setAttribute('role','status');
-        root.append(heading, controls, notice, contentGrid);
+        const preloadBar = document.createElement('div');
+        preloadBar.className = 'pp-preload';
+        const toggle = document.createElement('input');
+        toggle.type = 'checkbox';
+        toggle.className = 'pp-preload-toggle';
+        toggle.disabled = true;
+        const toggleLabel = document.createElement('label');
+        toggleLabel.append(toggle, labels.preload);
+        const meter = document.createElement('progress');
+        meter.setAttribute('aria-label', labels.preload);
+        meter.hidden = true;
+        const status = document.createElement('span');
+        status.className = 'pp-preload-status';
+        status.setAttribute('role','status');
+        const retry = groupButton(labels.retryPreload, () => startPreload(true));
+        retry.hidden = true;
+        const cacheInfo = document.createElement('span');
+        const refresh = groupButton(labels.refresh, () => run(state, true, true));
+        refresh.hidden = true;
+        preloadBar.append(toggleLabel);
+        if (!saved) preloadBar.append(awayLabel);
+        preloadBar.append(meter, status, retry, cacheInfo, refresh);
+        root.append(heading, controls, preloadBar, notice, contentGrid);
         host.appendChild(root);
         let state = { profile: preferences.profile, order: preferences.order, first: startPage, mode: initialMode };
         let running = false;
         let dirty = false;
         let stale = false;
         const unshown = new Set();
-        function progress(n, total) {
+        let prepared = null;
+        let lastPage = false;
+        const panelControl = { stop, wake: () => prepared?.wake?.() };
+        toggle.addEventListener('change', () => {
+            if (!toggle.checked) return stop();
+            activePanel?.stop();
+            activePanel = panelControl;
+            startPreload();
+        });
+        function stop() {
+            if (activePanel === panelControl) activePanel = null;
+            toggle.checked = false;
+            const cancelled = prepared;
+            prepared = null;
+            cancelled?.wake?.();
+            meter.hidden = retry.hidden = true;
+            status.textContent = '';
+        }
+        function progress(n, total, stage) {
             if (!current()) throw new Error('Page changed');
-            notice.textContent = labels.loading + ' ' + n + '/' + total;
+            notice.textContent = (labels[stage] || labels.loading) + (total ? ' ' + n + '/' + total : '');
             if (!mounted) $('#pp-progress').text(notice.textContent);
+        }
+        function createTask(target, background, force = false) {
+            let nextSend = 0;
+            const task = { target, background, force, started: Date.now(), oldest: Infinity, cached: 0, report, checkpoint };
+            function valid() {
+                return current() && !stale && (!task.background || prepared === task);
+            }
+            function report(done, total, stage) {
+                if (!valid()) return;
+                if (!task.background) return progress(done, total, stage);
+                meter.hidden = false;
+                meter.max = Math.max(total, 1);
+                if (total) meter.value = done;
+                else meter.removeAttribute('value');
+                const last = target.first + target.profile[preferences.pageKey] - 1;
+                status.textContent = target.first + '–' + last + ' · ' + labels[stage] + (total ? ' ' + done + '/' + total : '');
+            }
+            async function checkpoint(kind) {
+                while (valid()) {
+                    if (!task.background) {
+                        const wait = sortCooldownRemaining(kind);
+                        if (wait > 0) {
+                            notice.textContent = labels.limited + ' · ' + Math.ceil(wait / 1000) + 's';
+                            if (!mounted) $('#pp-progress').text(notice.textContent);
+                        }
+                        return;
+                    }
+                    let delay;
+                    if (document.hidden && !away.checked) status.textContent = labels.paused;
+                    else if (foreground || !initialized) status.textContent = labels.waiting;
+                    else {
+                        const wait = sortCooldownRemaining(kind);
+                        if (wait > 0) {
+                            status.textContent = labels.limited + ' · ' + Math.ceil(wait / 1000) + 's';
+                            delay = Math.min(wait, 1000);
+                        } else if (!kind || Date.now() >= nextSend) {
+                            if (kind) nextSend = Date.now() + 120;
+                            return;
+                        } else delay = nextSend - Date.now();
+                    }
+                    await new Promise(resolve => {
+                        const wake = () => {
+                            clearTimeout(timer);
+                            document.removeEventListener('visibilitychange', wake);
+                            away.removeEventListener('change', wake);
+                            task.wake = null;
+                            resolve();
+                        };
+                        const timer = delay == null ? null : setTimeout(wake, delay);
+                        task.wake = wake;
+                        document.addEventListener('visibilitychange', wake);
+                        away.addEventListener('change', wake);
+                    });
+                }
+                throw new Error('Group operation superseded');
+            }
+            return task;
+        }
+        async function collect(task) {
+            const target = task.target;
+            const count = target.profile[preferences.pageKey];
+            const list = await source.load(target.first, count, target.mode, task.report, task);
+            await task.checkpoint();
+            const selected = source.select(list.works, saved);
+            const result = await prepare(selected, target.profile, target.order, task.report, task);
+            return { list, selected, result };
+        }
+        function startPreload(manual = false) {
+            if (running || !current() || !toggle.checked || lastPage || prepared) return;
+            const target = { ...state, first: state.first + state.profile[preferences.pageKey] };
+            const task = createTask(target, manual ? 'manual' : true);
+            prepared = task;
+            retry.hidden = true;
+            status.textContent = labels.loading;
+            task.promise = collect(task);
+            task.promise.then(({list}) => {
+                if (prepared !== task || !current()) return;
+                meter.hidden = false;
+                meter.value = meter.max;
+                status.textContent = target.first + '–' + list.last + ' · ' + labels.ready;
+            }, error => {
+                if (prepared !== task || !current()) return;
+                prepared = null;
+                retry.hidden = false;
+                status.textContent = error.status === 429 ? labels.limited : '';
+            });
         }
         function buildControls(next, stats, list) {
             const toolbar = $('<div class="pp-group-controls"></div>');
@@ -7404,23 +7815,40 @@ async function mountBookmarkGroups(options) {
             toolbar.append(SortControls.groupBar(content, page, stats, toolbar, binding));
             return line;
         }
-        async function run(next, initial = false) {
+        async function run(next, initial = false, force = false) {
             if (running || !current()) return;
             running = true;
+            stale = false;
+            foreground++;
+            const candidate = prepared;
+            prepared = null;
+            candidate?.wake?.();
+            meter.hidden = retry.hidden = true;
+            status.textContent = '';
             root.setAttribute('aria-busy','true');
             controls.inert = true;
             notice.textContent = labels.loading;
             try {
-                const count = next.profile[preferences.pageKey];
-                const list = await source.load(next.first, count, next.mode, progress);
-                if (!current()) return;
-                stale = false;
-                const selected = source.select(list.works, saved);
-                const result = await prepare(selected, next.profile, next.order, progress);
+                const matches = candidate && candidate.target.first === next.first && candidate.target.mode === next.mode &&
+                    candidate.target.profile === next.profile && candidate.target.order === next.order;
+                if (matches && options.cache && Date.now() - candidate.started >= options.cache.ttl) force = true;
+                const adopt = !force && matches;
+                if (adopt) candidate.background = false;
+                let task = adopt ? candidate : createTask(next, false, force);
+                let batch = await (adopt ? candidate.promise : collect(task));
                 if (stale || !current()) return;
-                const cards = await render(result.rows, next.order);
+                let cards = await render(batch.result.rows, next.order);
                 if (stale || !current()) return;
+                if (task.cached && (task.oldest > Date.now() || Date.now() - task.oldest >= options.cache.ttl)) {
+                    task = createTask(next, false, true);
+                    batch = await collect(task);
+                    if (stale || !current()) return;
+                    cards = await render(batch.result.rows, next.order);
+                }
+                if (stale || !current()) return;
+                const { list, selected, result } = batch;
                 const line = buildControls(next, result.stats, list);
+                list.commit();
                 heading.textContent = labels[saved ? 'saved' : 'unsaved'] + '  ' + result.rows.length + ' / ' + selected.length;
                 if (!initial || !dirty) {
                     controls.replaceChildren(...line.childNodes);
@@ -7441,26 +7869,42 @@ async function mountBookmarkGroups(options) {
                     }
                 }
                 state = next;
+                lastPage = list.end;
+                cacheInfo.textContent = task.cached ? labels.cached + ' · ' + task.cached + ' · ' + new Date(task.oldest).toLocaleString() : '';
+                refresh.hidden = !task.cached;
+                toggle.disabled = lastPage;
+                if (lastPage) {
+                    stop();
+                    status.textContent = labels.end;
+                }
                 if (!initial) preferences.save(state.profile, state.order);
                 if (mounted && options.bind) options.bind(contentGrid, beginChange);
                 iLog.i('Bookmark group ' + root.dataset.group + ': ' + result.rows.length + '/' + selected.length + ', details ' + result.details + '.');
             } catch (err) {
-                if (!current()) return;
+                if (stale || !current()) return;
                 iLog.w('Bookmark group failed: ' + err);
-                notice.replaceChildren(groupButton(labels.retry, () => run(next, initial)));
+                if (!mounted) throw err;
+                stop();
+                notice.replaceChildren(groupButton(labels.retry, () => {
+                    if (!initial && dirty && !window.confirm(labels.discard)) return;
+                    run(next, initial, force);
+                }));
+                if (err.status === 429) notice.prepend(labels.limited + ' ');
                 if (!controls.children.length) {
                     const fallback = buildControls(state, { failed: true }, { last: state.first, end: true });
                     controls.replaceChildren(...fallback.childNodes);
                     heading.textContent = saved ? labels.saved : labels.unsaved;
                 }
             } finally {
+                foreground--;
                 running = false;
                 controls.inert = false;
                 root.removeAttribute('aria-busy');
                 if (stale) {
                     stale = false;
-                    run(next, initial);
-                }
+                    run(next, initial, force);
+                } else startPreload();
+                activePanel?.wake();
             }
         }
         return { run: () => run(state, true), dirty: () => dirty, refresh(work) {
@@ -7471,14 +7915,27 @@ async function mountBookmarkGroups(options) {
         } };
     }
     panels.push(panel(false), panel(true));
-    await panels[0].run();
-    if (!current()) return;
+    try {
+        await panels[0].run();
+    } catch (error) {
+        if (!current()) throw error;
+        $('#pp-loading').remove();
+        $(grid).show();
+        options.ready?.();
+        showSortFailure(grid, error, () => {
+            if (!current()) return;
+            mountBookmarkGroups(options).catch(err => iLog.w('Group retry failed: ' + err));
+        });
+        return;
+    }
+    if (!current()) throw new Error('Group page or account changed');
     grid.before(host);
     mountGroupJumps(host, labels);
     const pager = options.pager && $(options.pager);
     const nextPage = $('#pp-nextPage-fixed');
     nextPage.hide();
     host.addEventListener('pp-groups-close', () => {
+        activePanel?.stop();
         pager?.show();
         nextPage.show();
         grid.style.removeProperty('display');
@@ -7492,9 +7949,10 @@ async function mountBookmarkGroups(options) {
         pendingBookmarks.add(id);
         return {
             save(bookmark) {
-                work.bookmarkData = bookmark ? { id: bookmark } : null;
-                work.ppBookmarkChanged = true;
-                for (const panel of panels) panel.refresh(work);
+                const latest = source.records.get(id);
+                latest.bookmarkData = bookmark ? { id: bookmark } : null;
+                latest.ppBookmarkChanged = true;
+                for (const panel of panels) panel.refresh(latest);
             },
             complete() { pendingBookmarks.delete(id); },
         };
@@ -7506,6 +7964,8 @@ async function mountBookmarkGroups(options) {
     if (options.bind) options.bind(host.querySelector('.pp-group-grid'), beginChange);
     if (options.ready) options.ready();
     await panels[1].run();
+    initialized = true;
+    activePanel?.wake();
     return panels;
 }
 
@@ -8439,6 +8899,7 @@ function ConvertSettingsFromGMC() {
         'previewKey': 17,
         'scrollLockWhenPreview': GMC.get('scrollLockWhenPreview'),
         'enableBookmarkCountBadge': GMC.get('enableBookmarkCountBadge'),
+        'groupCacheHours': Number(GMC.get('groupCacheHours')),
         // 0 表示不使用缓存，因此不能沿用「|| 默认值」的兜底，否则 0 会被改成 24。
         'bookmarkCountCacheHours': (function (v) { return Number.isFinite(v) && v >= 0 ? v : 24; })(parseFloat(GMC.get('bookmarkCountCacheHours'))),
     };
@@ -8614,6 +9075,7 @@ function SetTargetBlank(returnMap) {
 }
 /* --------------------------------------- 主函数 --------------------------------------- */
 let loadInterval = null;
+let navigationTimer = null;
 let itv = null;
 function MigrationLanguage() {
     let oldSettings = GetLocalStorage('PixivPreview');
@@ -8665,6 +9127,7 @@ function Load() {
     } else {
         iLog.w('Unsupported page.');
         clearInterval(loadInterval);
+        loadInterval = null;
         return;
     }
 
@@ -8673,6 +9136,7 @@ function Load() {
     if (toolBar) {
         iLog.d(toolBar);
         clearInterval(loadInterval);
+        loadInterval = null;
     } else {
         iLog.w('Get toolbar failed.');
         return;
@@ -8772,8 +9236,7 @@ function Load() {
         });
     }
 
-    // 排序、预览
-    itv = setInterval(function () {
+    function checkPageElements() {
         let returnMap = Pages[g_pageType].ProcessPageElements();
         if (!returnMap.loadingComplete) {
             return;
@@ -8783,12 +9246,17 @@ function Load() {
         iLog.d(returnMap);
 
         clearInterval(itv);
+        itv = null;
 
         SetTargetBlank(returnMap);
         runPixivPreview();
         if (!g_settings.bookmarkGroups) BookmarkCountBadge.start();
         SortControls.start();
-    }, 500);
+    }
+    // 先建好计时器再立即检查。就绪路径能清除刚建立的计时器，避免页面元素轮询重复启动。
+    if (itv != null) clearInterval(itv);
+    itv = setInterval(checkPageElements, 500);
+    if (isNovelPageType || getIllustSortSource(location.href)) checkPageElements();
     function runPixivPreview(eventFromButton = false) {
         if ($('#pp-loading').length || (eventFromButton && (!g_sortComplete || $('#pp-cancel-sort').length || g_settings.bookmarkGroups))) return;
         try {
@@ -8839,8 +9307,9 @@ function Load() {
     }
 }
 function StartLoad() {
+    if (navigationTimer !== null) return;
     loadInterval = setInterval(Load, 1000);
-    setInterval(function () {
+    navigationTimer = setInterval(function () {
         if (location.href != initialUrl) {
             // 排序中点击搜索tag，可能导致进行中的排序出现混乱，加取消太麻烦，直接走刷新
             if (!g_sortComplete) {
@@ -8853,7 +9322,9 @@ function StartLoad() {
             }
             initialUrl = location.href;
             clearInterval(loadInterval);
+            loadInterval = null;
             clearInterval(itv);
+            itv = null;
             clearInterval(autoLoadInterval);
             $('#pp-sort-failure').remove();
             $('#pp-loading').next().show().end().remove();
@@ -8863,9 +9334,12 @@ function StartLoad() {
             if (g_novelFavFilterStop) { g_novelFavFilterStop(); g_novelFavFilterStop = null; }
             autoLoadInterval = null;
             g_pageType = -1;
+            // 站内跳转后的首轮检查同样立即执行，缺条件时再按 300 毫秒轮询。
             loadInterval = setInterval(Load, 300);
+            if (!Pages[PageType.Artwork]?.CheckUrl(location.href)) Load();
         }
     }, 1000);
+    if (!Pages[PageType.Artwork]?.CheckUrl(location.href)) Load();
 }
 function LoadJQ() {
     checkJQuery().then(function (isLoad) {
