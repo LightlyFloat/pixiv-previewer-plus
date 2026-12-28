@@ -5,7 +5,7 @@
 // @name:zh-CN          Pixiv Previewer Plus
 // @name:zh-TW          Pixiv Previewer Plus
 // @namespace           https://github.com/LightlyFloat/pixiv-previewer-plus
-// @version             3.8.7+plus.42
+// @version             4.0.0
 // @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数，并可在不排序时按收藏数隐藏当前页的低收藏作品。设置可导出为文件，并导入到其他浏览器。
 // @description:en     Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus extends sorting to user and bookmark pages (illustrations/manga, novels; six setting groups). Without sorting, shows favorite counts on thumbnails of search, following, discovery, user, new works, bookmark and recommendation pages, can hide works below a set count on this page. Settings export/import.
 // @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示し、ソートしない場合も現在のページのお気に入り数が少ない作品を非表示にできます。設定はファイルにエクスポートし、別のブラウザにインポートできます。
@@ -33,10 +33,10 @@
  * 基线版本：3.8.7
  * 基线获取日期：2026-09-29
  * 基线来源：https://raw.githubusercontent.com/Ocrosoft/PixivPreviewer/master/pixiv%20previewer.user.js
- * 本文件修改日期：2026-12-29
+ * 本文件修改日期：2026-12-28
  * 发布渠道：Greasy Fork 未列出脚本，经发布仓库 https://github.com/LightlyFloat/pixiv-previewer-plus 以 webhook 同步
  *
- * 版本号 3.8.7+plus.42 中，前段标明所基于的上游版本，后段为本项目的迭代序号。
+ * Pixiv Previewer Plus 独立按主版本号、次版本号和修订号发布，当前版本见 @version。
  * 相对上游 3.8.7 的功能改动如下，其余代码与上游一致：
  * - 界面内显示名称改为 Pixiv Previewer Plus，含设置面板标题与安装欢迎页标题
  * - 取回作品收藏数时补上 HTTP 状态码判定，对 429、5xx 与网络层失败退避重试，并发自适应下调，
@@ -1142,7 +1142,7 @@ Texts[Lang.ja_JP] = {
 
 // 语言
 let g_language = Lang.auto;
-// 版本号，第三位不需要跟脚本的版本号对上，第三位更新只有需要弹更新提示的时候才需要更新这里
+// 仅在需要重新显示升级提示时更新此标记。沿用旧值，避免切换版本号时重复弹窗。
 let g_version = '3.7.37';
 // 添加收藏需要这个
 let g_csrfToken = '';
