@@ -5,7 +5,7 @@
 // @name:zh-CN          Pixiv Previewer Plus
 // @name:zh-TW          Pixiv Previewer Plus
 // @namespace           https://github.com/LightlyFloat/pixiv-previewer-plus
-// @version             3.8.7+plus.40
+// @version             3.8.7+plus.41
 // @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数，并可在不排序时按收藏数隐藏当前页的低收藏作品。设置可导出为文件，并导入到其他浏览器。
 // @description:en     Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus extends sorting to user and bookmark pages (illustrations/manga, novels; six setting groups). Without sorting, shows favorite counts on thumbnails of search, following, discovery, user, new works, bookmark and recommendation pages, can hide works below a set count on this page. Settings export/import.
 // @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示し、ソートしない場合も現在のページのお気に入り数が少ない作品を非表示にできます。設定はファイルにエクスポートし、別のブラウザにインポートできます。
@@ -36,7 +36,7 @@
  * 本文件修改日期：2026-12-28
  * 发布渠道：Greasy Fork 未列出脚本，经发布仓库 https://github.com/LightlyFloat/pixiv-previewer-plus 以 webhook 同步
  *
- * 版本号 3.8.7+plus.40 中，前段标明所基于的上游版本，后段为本项目的迭代序号。
+ * 版本号 3.8.7+plus.41 中，前段标明所基于的上游版本，后段为本项目的迭代序号。
  * 相对上游 3.8.7 的功能改动如下，其余代码与上游一致：
  * - 界面内显示名称改为 Pixiv Previewer Plus，含设置面板标题与安装欢迎页标题
  * - 取回作品收藏数时补上 HTTP 状态码判定，对 429、5xx 与网络层失败退避重试，并发自适应下调，
@@ -75,7 +75,7 @@
  * - 多页排序对挂起请求设置超时并有限重试，异常时恢复列表，避免重复启动
  * - 页数旁估算作品数量，收藏数上下限、标签、用户和 AI 条件按分组应用或取消，显示命中数和去重合计
  * - 排序后点击“更新结果”可同时提交页数和筛选条件。开启收藏分组后，每组独立更新。
- * - 各列表按当前起点和末页提供快捷页数。收藏页另有 20 和 30 页选项。
+ * - 各列表按当前页和可访问的末页提供快捷页数。搜索页和收藏页另有 20 和 30 页选项。
  *
  * 本文件依 GNU General Public License v3 授权，与上游保持相同的授权条款。
  * 授权全文见本项目仓库根目录的 LICENSE 文件，或 https://www.gnu.org/licenses/gpl-3.0.txt
@@ -1446,11 +1446,24 @@ function showSearchLinksForDeletedArtworks() {
     });
 }
 
+const artworkSearchTypes = {
+    artwork: 'artworks',
+    artworks: 'artworks',
+    manga: 'manga',
+    illustrations: 'illustrations',
+    illust_ugoira: 'illustrations',
+    illust: 'illustrations',
+    ugoira: 'illustrations',
+};
+
 Pages[PageType.Search] = {
     PageTypeString: 'SearchPage',
     CheckUrl: function (url) {
-        return /^https?:\/\/www\.pixiv\.net\/(en\/)?search\?.*type=(artwork|manga|illust_ugoira|ugoira)/.test(url) ||
-            /^https?:\/\/www\.pixiv\.net\/(en\/)?tags\/.*\/(artworks|illustrations|manga|ugoira)/.test(url);
+        if (/^https?:\/\/www\.pixiv\.net\/(en\/)?search\?/.test(url)) {
+            const type = new URL(url).searchParams.get('type');
+            return Object.hasOwn(artworkSearchTypes, type);
+        }
+        return /^https?:\/\/www\.pixiv\.net\/(en\/)?tags\/.*\/(artworks|illustrations|manga|ugoira)/.test(url);
     },
     ProcessPageElements: function () {
         let returnMap = {
@@ -3198,7 +3211,9 @@ function getCurrentPage() {
 function readPageRange(content, page, anchor) {
     let count;
     if (page === 'Search') {
-        count = document.querySelector('[data-ga4-label="keyword_details"] > div > span:first-child');
+        // 关键词搜索的标题区显示“按标签搜索”，作品总数在列表上方。
+        count = document.querySelector('[data-ga4-label="works_content"] > div:first-child > div:first-child > span:first-child > span') ||
+            document.querySelector('[data-ga4-label="keyword_details"] > div > span:first-child');
     } else if (page === 'Bookmark') {
         const other = content === 'novel' ? 'artworks' : 'novels';
         for (const link of document.querySelectorAll('a[href*="/bookmarks/' + other + '"]')) {
@@ -3226,14 +3241,19 @@ function renderPageChoices(choices, input, range, size, page) {
         choices.append(button);
     }
     const remaining = range ? range.lastPage - range.first + 1 : Infinity;
-    const complete = range && range.total <= range.lastPage * size;
-    const presets = page === 'Bookmark' ? [5, 10, 15, 20, 30] : [5, 10, 15];
+    const presets = page === 'Search' || page === 'Bookmark' ? [5, 10, 15, 20, 30] : [5, 10, 15];
     for (const pages of presets) {
-        if (pages < remaining || (pages === remaining && !complete)) addChoice(pages, pages);
+        if (pages < remaining) addChoice(pages, pages);
     }
-    if (!complete || remaining <= 0) return;
-    const captions = range.first === 1 ? ['全部 %1 页', 'All %1 pages', 'Все стр. (%1)', '全 %1 ページ'] :
-        ['剩余 %1 页', '%1 pages left', 'Осталось стр. (%1)', '残り %1 ページ'];
+    if (!range || remaining <= 0) return;
+    let captions;
+    if (range.first > 1) {
+        captions = ['剩余 %1 页', '%1 pages left', 'Осталось стр. (%1)', '残り %1 ページ'];
+    } else if (range.total > range.lastPage * size) {
+        captions = ['前 %1 页', 'First %1 pages', 'Первые стр. (%1)', '先頭 %1 ページ'];
+    } else {
+        captions = ['全部 %1 页', 'All %1 pages', 'Все стр. (%1)', '全 %1 ページ'];
+    }
     addChoice(remaining, (captions[g_language] || captions[1]).replace('%1', remaining));
 }
 
@@ -4638,7 +4658,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
         apiParams.set('lang', pageLang || 'zh');
 
         if (apiType == 'illustrations') {
-            let pageType = pageParams.get('type');
+            const pageType = /\/ugoira\/?$/.test(location.pathname) ? 'ugoira' : pageParams.get('type');
             let illustrationTypeMap = {
                 'illust_ugoira': 'illust_and_ugoira',
                 'illustrations': 'illust_and_ugoira',
@@ -4757,24 +4777,15 @@ function PixivSK(callback, templateChecked, onDeferred) {
             }
         }
         let searchWord = '';
-        let apiType = 'artworks';
-        let useLegacyUrlRule = false;
-        let tagsMatch = location.pathname.match(/\/tags\/([^/]+)\/(artworks|illustrations|manga)/);
+        let apiType;
+        const tagsMatch = location.pathname.match(/\/tags\/([^/]+)\/(artworks|illustrations|manga|ugoira)/);
         if (tagsMatch) {
             searchWord = decodeURIComponent(tagsMatch[1]);
-            apiType = tagsMatch[2];
+            apiType = artworkSearchTypes[tagsMatch[2]];
         } else {
             let urlParams = new URLSearchParams(location.search);
             searchWord = urlParams.get('q') || '';
-            let typeMap = {
-                'artwork': 'artworks',
-                'manga': 'manga',
-                'illustrations': 'illustrations',
-                'illust_ugoira': 'illustrations',
-                'illust': 'illustrations',
-                'ugoira': 'illustrations'
-            };
-            apiType = typeMap[urlParams.get('type')] || 'artworks';
+            apiType = artworkSearchTypes[urlParams.get('type')] || 'artworks';
         }
         if (!searchWord) {
             iLog.e('Can not found search key word!');
@@ -5661,7 +5672,8 @@ function PixivNS(callback) {
             's_tag_full': 's_tag_full',
             'tag_tc': 's_tag',
             's_tag_tc': 's_tag',
-            'tag': 's_tag',
+            // 小说接口的 s_tag 含标题和简介，标签部分一致使用 s_tag_only。
+            'tag': 's_tag_only',
             's_tag': 's_tag',
             'tag_only': 's_tag_only',
             's_tag_only': 's_tag_only',
