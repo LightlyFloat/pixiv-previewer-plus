@@ -5,7 +5,7 @@
 // @name:zh-CN          Pixiv Previewer Plus
 // @name:zh-TW          Pixiv Previewer Plus
 // @namespace           https://github.com/LightlyFloat/pixiv-previewer-plus
-// @version             4.0.0
+// @version             4.0.1
 // @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数，并可在不排序时按收藏数隐藏当前页的低收藏作品。设置可导出为文件，并导入到其他浏览器。
 // @description:en     Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus extends sorting to user and bookmark pages (illustrations/manga, novels; six setting groups). Without sorting, shows favorite counts on thumbnails of search, following, discovery, user, new works, bookmark and recommendation pages, can hide works below a set count on this page. Settings export/import.
 // @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示し、ソートしない場合も現在のページのお気に入り数が少ない作品を非表示にできます。設定はファイルにエクスポートし、別のブラウザにインポートできます。
@@ -5379,6 +5379,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
             let _this = $(this).children('svg:first');
             let illustId = _this.attr('illustId');
             let bookmarkId = _this.attr('bookmarkId');
+            const notifyBookmark = bindGroupBookmarkChange(_this, illustId);
             if (bookmarkId == null || bookmarkId == '') {
                 iLog.i('Add bookmark, illustId: ' + illustId);
                 $.ajax('/ajax/illusts/bookmarks/add', {
@@ -5396,7 +5397,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
                         let bookmarkId = data.body.last_bookmark_id;
                         iLog.i('Add bookmark success, bookmarkId is ' + bookmarkId);
                         _this.attr('bookmarkId', bookmarkId);
-                        notifyGroupBookmark(_this, illustId, bookmarkId);
+                        notifyBookmark(bookmarkId);
                         _this.find('path').css('fill', 'rgb(255, 64, 96)');
                     }
                 });
@@ -5415,7 +5416,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
                         }
                         iLog.i('Delete bookmark success.');
                         _this.attr('bookmarkId', '');
-                        notifyGroupBookmark(_this, illustId, null);
+                        notifyBookmark(null);
                         _this.find('path:first').css('fill', 'rgb(31, 31, 31)');
                         _this.find('path:last').css('fill', 'rgb(255, 255, 255)');
                     }
@@ -6054,6 +6055,7 @@ function PixivNS(callback) {
             return;
         }
         element.attr('disable', 'disable');
+        const notifyBookmark = bindGroupBookmarkChange(element, novelId);
         iLog.i('add bookmark: ' + novelId);
         $.ajax('/ajax/novels/bookmarks/add', {
             method: 'POST',
@@ -6063,6 +6065,7 @@ function PixivNS(callback) {
             success: function (data) {
                 iLog.d('add novel bookmark result: ');
                 iLog.d(data);
+                element.removeAttr('disable');
                 if (data.error) {
                     iLog.e('Server returned an error: ' + data.message);
                     return;
@@ -6070,10 +6073,9 @@ function PixivNS(callback) {
                 let bookmarkId = data.body;
                 iLog.i('Add novel bookmark success, bookmarkId is ' + bookmarkId);
                 element.attr('bookmark-id', bookmarkId);
-                notifyGroupBookmark(element, novelId, bookmarkId);
+                notifyBookmark(bookmarkId);
                 element.find('path:first').css('color', 'rgb(255, 64, 96)');
                 element.find('path:last').css('fill', 'rgb(255, 64, 96)');
-                element.removeAttr('disable');
             },
             error: function () {
                 element.removeAttr('disable');
@@ -6088,6 +6090,8 @@ function PixivNS(callback) {
             return;
         }
         element.attr('disable', 'disable');
+        const novelId = element.attr('novel-id');
+        const notifyBookmark = bindGroupBookmarkChange(element, novelId);
         iLog.i('delete bookmark: ' + bookmarkId);
         $.ajax('/ajax/novels/bookmarks/delete', {
             method: 'POST',
@@ -6096,16 +6100,16 @@ function PixivNS(callback) {
             success: function (data) {
                 iLog.d('delete novel bookmark result: ');
                 iLog.d(data);
+                element.removeAttr('disable');
                 if (data.error) {
                     iLog.e('Server returned an error: ' + data.message);
                     return;
                 }
                 iLog.i('delete novel bookmark success');
                 element.removeAttr('bookmark-id');
-                notifyGroupBookmark(element, element.attr('novel-id'), null);
+                notifyBookmark(null);
                 element.find('path:first').css('color', 'rgb(31, 31, 31)');
                 element.find('path:last').css('fill', 'rgb(255, 255, 255)');
-                element.removeAttr('disable');
             },
             error: function () {
                 element.removeAttr('disable');
@@ -7024,7 +7028,14 @@ function groupLabels() {
         ['ブックマークで分類','分類を解除して通常の一覧に戻る','未ブックマーク','ブックマーク済み','元の順序','前へ','次へ','作品がありません','取得失敗・再試行','ブックマーク数順','読み込み中…','未適用の変更を破棄しますか？'],
     ];
     const [enable, disable, unsaved, saved, original, prev, next, empty, retry, bookmarks, loading, discard] = rows[g_language] || rows[1];
-    return { enable, disable, unsaved, saved, original, prev, next, empty, retry, bookmarks, loading, discard };
+    const messages = [
+        ['作品 %1 不在本组当前的查询范围内。请检查页数和起始页，再点击“更新结果”。', '本组的筛选条件隐藏了作品 %1。'],
+        ['Work %1 is outside this group’s results. Check the page range and update the results.', 'This group’s filters hide work %1.'],
+        ['Работа %1 вне выборки этой группы. Проверьте диапазон страниц и обновите результаты.', 'Фильтры этой группы скрыли работу %1.'],
+        ['作品 %1 はこのグループの取得範囲外です。ページ範囲を確認して結果を更新してください。', '作品 %1 はこのグループのフィルターで非表示になっています。'],
+    ];
+    const [outsideRange, filtered] = messages[g_language] || messages[1];
+    return { enable, disable, unsaved, saved, original, prev, next, empty, retry, bookmarks, loading, discard, outsideRange, filtered };
 }
 
 function bookmarkGroupKey(content, page) {
@@ -7074,7 +7085,10 @@ function bookmarkGroupSource(fetchPage, ownBookmarks) {
         return { works: [...rows.values()], end, last, pageRange };
     }
     function select(works, saved) {
-        return works.filter(work => (ownBookmarks || !!work.bookmarkData) === saved);
+        return works.filter(work => {
+            if (ownBookmarks && !work.ppBookmarkChanged) return saved;
+            return !!work.bookmarkData === saved;
+        });
     }
     return { load, select, records };
 }
@@ -7354,6 +7368,7 @@ async function mountBookmarkGroups(options) {
         let running = false;
         let dirty = false;
         let stale = false;
+        let pendingWork = null;
         function progress(n, total) {
             if (!current()) throw new Error('Page changed');
             notice.textContent = labels.loading + ' ' + n + '/' + total;
@@ -7407,11 +7422,12 @@ async function mountBookmarkGroups(options) {
                 const count = next.profile[preferences.pageKey];
                 const list = await source.load(next.first, count, next.mode, progress);
                 if (!current()) return;
+                stale = false;
                 const selected = source.select(list.works, saved);
                 const result = await prepare(selected, next.profile, next.order, progress);
-                if (!current()) return;
+                if (stale || !current()) return;
                 const cards = await render(result.rows, next.order);
-                if (!current()) return;
+                if (stale || !current()) return;
                 const line = buildControls(next, result.stats, list);
                 heading.textContent = labels[saved ? 'saved' : 'unsaved'] + '  ' + result.rows.length + ' / ' + selected.length;
                 if (!initial || !dirty) {
@@ -7424,6 +7440,11 @@ async function mountBookmarkGroups(options) {
                 }
                 contentGrid.replaceChildren(cards);
                 notice.textContent = result.rows.length ? '' : labels.empty;
+                if (pendingWork && result.rows.includes(pendingWork)) pendingWork = null;
+                if (pendingWork) {
+                    const message = selected.includes(pendingWork) ? labels.filtered : labels.outsideRange;
+                    notice.textContent = message.replace('%1', pendingWork.id);
+                }
                 state = next;
                 if (!initial) preferences.save(state.profile, state.order);
                 if (mounted && options.bind) options.bind(contentGrid);
@@ -7431,7 +7452,7 @@ async function mountBookmarkGroups(options) {
             } catch (err) {
                 if (!current()) return;
                 iLog.w('Bookmark group failed: ' + err);
-                notice.replaceChildren(groupButton(labels.retry, () => run(next)));
+                notice.replaceChildren(groupButton(labels.retry, () => run(next, initial)));
                 if (!controls.children.length) {
                     const fallback = buildControls(state, { failed: true }, { last: state.first, end: true });
                     controls.replaceChildren(...fallback.childNodes);
@@ -7443,11 +7464,12 @@ async function mountBookmarkGroups(options) {
                 root.removeAttribute('aria-busy');
                 if (stale) {
                     stale = false;
-                    run(state, true);
+                    run(next, initial);
                 }
             }
         }
-        return { run: () => run(state, true), dirty: () => dirty, refresh() {
+        return { run: () => run(state, true), dirty: () => dirty, refresh(work) {
+            pendingWork = !!work.bookmarkData === saved ? work : null;
             if (running) stale = true;
             else run(state, true);
         } };
@@ -7472,7 +7494,8 @@ async function mountBookmarkGroups(options) {
         const work = source.records.get(String(id));
         if (!work) return;
         work.bookmarkData = bookmark ? {id:bookmark} : null;
-        for (const panel of panels) panel.refresh();
+        work.ppBookmarkChanged = true;
+        for (const panel of panels) panel.refresh(work);
     });
     mounted = true;
     grid.style.display = 'none';
@@ -7484,9 +7507,11 @@ async function mountBookmarkGroups(options) {
     return panels;
 }
 
-function notifyGroupBookmark(element, id, bookmark) {
+function bindGroupBookmarkChange(element, id) {
     const host = element.get(0)?.closest('#pp-bookmark-groups');
-    if (host) host.dispatchEvent(new CustomEvent('pp-bookmark-changed', {detail: {id, bookmark}}));
+    return function (bookmark) {
+        if (host) host.dispatchEvent(new CustomEvent('pp-bookmark-changed', {detail: {id, bookmark}}));
+    };
 }
 
 /* ---------------------------------------- 页面内排序控件 ---------------------------------------- */
@@ -8022,7 +8047,7 @@ let SortControls = (function () {
             favMax.get(0).setCustomValidity('');
             const edited = baseline !== snapshot() || mode !== initialMode || (!!sorted && pageChanged());
             if (binding) {
-                binding.changed(edited);
+                if (bar.get(0).isConnected) binding.changed(edited);
                 applyButton.attr('title', grouped() ? copy.groupHint : labels.disable);
             }
             // 仅筛当前页无法分组。勾选后由“开始排序”校验并提交页数。
