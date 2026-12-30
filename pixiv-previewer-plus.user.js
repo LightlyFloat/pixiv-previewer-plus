@@ -5,7 +5,7 @@
 // @name:zh-CN          Pixiv Previewer Plus
 // @name:zh-TW          Pixiv Previewer Plus
 // @namespace           https://github.com/LightlyFloat/pixiv-previewer-plus
-// @version             4.2.0
+// @version             4.3.0
 // @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数，并可在不排序时按收藏数隐藏当前页的低收藏作品。设置可导出为文件，并导入到其他浏览器。
 // @description:en     Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus extends sorting to user and bookmark pages (illustrations/manga, novels; six setting groups). Without sorting, shows favorite counts on thumbnails of search, following, discovery, user, new works, bookmark and recommendation pages, can hide works below a set count on this page. Settings export/import.
 // @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示し、ソートしない場合も現在のページのお気に入り数が少ない作品を非表示にできます。設定はファイルにエクスポートし、別のブラウザにインポートできます。
@@ -51,6 +51,7 @@
  *   用户主页自第 25 张起），使排序结果全部显示
  * - 排序设置拆分为搜索页、用户页、收藏页与插画漫画、小说两类内容组合的六组独立配置，
  *   上游的两组设置在升级时迁移到搜索页的两组
+ * - 六组作品列表分别记忆本地年龄筛选，切换时复用已加载的卡片，分级未知的作品始终通过年龄筛选。
  * - 小说排序扩展到用户页的小说子标签与收藏页的小说子标签
  * - 不依赖排序的收藏数徽章，在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与
  *   作品页相关推荐的缩略图上显示收藏数，结果按有效期缓存
@@ -1912,6 +1913,11 @@ function showSortFailure(grid, reason, retry) {
             notice.remove();
             retry();
         }).appendTo(notice);
+    if (!document.querySelector('#pp-start-sort-bar .pp-local-age')) {
+        const content = [PageType.NovelSearch, PageType.MemberNovel, PageType.BookMarkNovel].includes(g_pageType) ? 'novel' : 'illust';
+        notice.append(localAgeBar(content));
+        observeNativeRatings($(grid)[0], content);
+    }
     $(grid).before(notice);
 }
 // 判断卡片能否作为排序重建的模板。须与 renderArtworkCards 模板提取阶段的必需元素一一对应：
@@ -3285,6 +3291,7 @@ function gmcBuildStyle() {
         #gmc-frame_illustSearchHideByTagList_var,
         #gmc-frame_illustMemberHideByTagList_var,
         #gmc-frame_illustBookmarkHideByTagList_var,
+        #gmc-frame [id$="LocalAge_var"],
         #gmc-frame_settingsSchemaVersion_var {
             display: none !important;
         }
@@ -3605,6 +3612,7 @@ function buildSortFields() {
             }
             fields[group[0] + group[1] + d[0]] = field;
         });
+        fields[group[0] + group[1] + 'LocalAge'] = { type: 'hidden', default: 'all' };
     });
     return fields;
 }
@@ -3887,6 +3895,9 @@ function validateSettingsImport(text, fieldInfo, schemaVersion) {
                 return { ok: false, code: 'badValue', field: id };
             }
         } else {
+            return { ok: false, code: 'badValue', field: id };
+        }
+        if (id.endsWith('LocalAge') && !LOCAL_AGE_MODES.includes(value)) {
             return { ok: false, code: 'badValue', field: id };
         }
         if (id.endsWith('HideByUserList')) {
@@ -5033,6 +5044,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
             // 先在局部变量上完成提取与校验，全部通过后才缓存为模板。
             // 若先赋值后校验，校验失败时残缺的模板会被缓存，之后切换排序方式时继续使用。
             let templateCandidate = firstImageElement.cloneNode(true);
+            templateCandidate.removeAttribute('data-pp-rating-id');
 
             // 清理模板
             // image
@@ -5164,7 +5176,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
                 li.find('.ppBookmarkSvg').find('path').css('fill', 'rgb(255, 64, 96)');
                 li.find('.ppBookmarkSvg').attr('bookmarkId', works[i].bookmarkData.id);
             }
-            if (works[i].xRestrict !== 0) {
+            if (workRating(works[i].xRestrict) === 'r18') {
                 let R18HTML = '<div style="margin-top: 2px; margin-left: 2px;"><div style="color: rgb(255, 255, 255);font-weight: bold;font-size: 10px;line-height: 1;padding: 3px 6px;border-radius: 3px;background: rgb(255, 64, 96);">R-18</div></div>';
                 li.find('.ppAdditionTag').append(R18HTML);
             }
@@ -5192,6 +5204,7 @@ function PixivSK(callback, templateChecked, onDeferred) {
                 li.find('.ppImg').after(animationHTML);
             }
 
+            setCardRating(li[0], workRating(works[i].xRestrict));
             cards.appendChild(li[0]);
         }
         if (location.href !== sortUrl) throw new Error('Page changed');
@@ -5626,6 +5639,7 @@ function PixivNS(callback) {
         const like = find('.pns-like');
         like.setAttribute('aria-label', ({ zh: '收藏', en: 'Bookmark', ja: 'ブックマーク', ru: 'Закладка' })[lang] || 'Bookmark');
         like.setAttribute('novel-id', novel.id);
+        setCardRating(card, workRating(novel.xRestrict));
         if (novel.bookmarkData) like.setAttribute('bookmark-id', novel.bookmarkData.id);
         if (g_settings.linkBlank) card.querySelectorAll('a').forEach(a => { a.target = '_blank'; });
         return card;
@@ -5967,6 +5981,7 @@ function PixivNS(callback) {
                     return;
                 }
                 (list || []).forEach(function (n) {
+                    rememberNativeRating(n.id, n.xRestrict);
                     if (n && n.id != null && exclude) excluded.set(String(n.id), exclude(n));
                     if (n && n.id != null && typeof n.bookmarkCount === 'number') {
                         counts[String(n.id)] = n.bookmarkCount;
@@ -6379,6 +6394,7 @@ let BookmarkCountBadge = (function () {
                 if (!json || json.error || !json.body) {
                     throw { retry: false, status: 'api error' };
                 }
+                rememberNativeRating(item.id, json.body.xRestrict);
                 if (filterOn.exclude) filterOn.decisions.set(item.id, filterOn.exclude(json.body));
                 let count = json.body.bookmarkCount;
                 if (Number.isFinite(count)) {
@@ -6740,6 +6756,9 @@ function batchSource(fetchPage, ownBookmarks) {
                 if (!work?.id || work.isMasked) continue;
                 const id = String(work.id);
                 const previous = records.get(id);
+                if (!task.force && previous && !workRating(previous.xRestrict) && workRating(work.xRestrict)) {
+                    previous.xRestrict = work.xRestrict;
+                }
                 if (task.force && previous?.ppBookmarkChanged) {
                     work.bookmarkData = previous.bookmarkData;
                     work.ppBookmarkChanged = true;
@@ -6810,6 +6829,7 @@ async function loadBatchDetails(rows, fetchDetail, concurrency, progress, order,
                 for (const field of ['bookmarkCount', 'likeCount', 'viewCount']) {
                     if (Number.isFinite(body[field])) work[field] = body[field];
                 }
+                if (!workRating(work.xRestrict) && workRating(body.xRestrict)) work.xRestrict = body.xRestrict;
                 work.bookmarkCountUnavailable = false;
                 work.ppFetchedAt = Date.now();
                 completed++;
@@ -6897,6 +6917,154 @@ function saveGrouping(content, page, enabled, changes = []) {
         iLog.w('Cannot save bookmark grouping: ' + error);
         return false;
     }
+}
+
+const LOCAL_AGE_MODES = ['all', 'safe', 'r18'];
+const localAgeLabels = [
+    ['本地年龄筛选', '全部', '仅全年龄', '仅 R-18', '即时生效，保留分级未知的作品', '保存失败，请检查浏览器存储'],
+    ['Local age filter', 'All', 'All ages only', 'R-18 only', 'Applies immediately. Includes unrated works.', 'Could not save. Check browser storage.'],
+    ['Локальный фильтр', 'Все', 'Без ограничений', 'Только R-18', 'Сразу применяется. Работы без рейтинга видны.', 'Ошибка сохранения. Проверьте хранилище браузера.'],
+    ['ローカル年齢フィルター', 'すべて', '全年齢のみ', 'R-18 のみ', '即時反映。年齢区分が不明な作品も表示します。', '保存に失敗しました。ブラウザーのストレージを確認してください。'],
+];
+
+function workRating(value) {
+    if (value === 0 || value === '0') return 'safe';
+    if (value === 1 || value === 2 || value === '1' || value === '2') return 'r18';
+    return null;
+}
+
+function setCardRating(card, rating) {
+    if ((card.dataset.ppRating || null) === rating) return;
+    if (rating) card.dataset.ppRating = rating;
+    else card.removeAttribute('data-pp-rating');
+}
+
+const nativeRatings = new Map();
+let nativeRatingGrid = null;
+let ratingObserver = null;
+
+function rememberNativeRating(id, value) {
+    const rating = workRating(value);
+    if (!rating || !nativeRatingGrid || nativeRatings.get(String(id)) === rating) return;
+    nativeRatings.set(String(id), rating);
+    for (const card of nativeRatingGrid.children) {
+        if (card.dataset.ppRatingId === String(id)) setCardRating(card, rating);
+    }
+}
+
+// 原生列表没有公开分级属性。只读取与卡片链接 ID 相符的组件数据，站点结构变化时保留卡片。
+function nativeCardRating(card, link, id) {
+    for (const element of [link, card]) {
+        const key = Object.keys(element).find(name => name.startsWith('__reactFiber$'));
+        if (!key) continue;
+        let fiber = element[key];
+        for (let depth = 0; fiber && depth < 24; depth++, fiber = fiber.return) {
+            const props = fiber.memoizedProps;
+            if (!props || typeof props !== 'object') continue;
+            for (const work of [props, props.work, props.illust, props.novel, props.data, props.thumbnail]) {
+                if (work?.xRestrict == null) continue;
+                const workId = work.id ?? work.illustId ?? work.novelId;
+                if (String(workId) === id) return workRating(work.xRestrict);
+            }
+        }
+    }
+    return null;
+}
+
+function observeNativeRatings(grid, content) {
+    if (grid === nativeRatingGrid) return;
+    stopNativeRatings();
+    nativeRatingGrid = grid;
+    const novel = content === 'novel';
+    function update(card) {
+        const link = card.querySelector(novel ? 'a[href*="/novel/show.php?id="]' : 'a[href*="/artworks/"]');
+        const id = link?.href.match(novel ? /[?&]id=(\d+)/ : /artworks\/(\d+)/)?.[1];
+        if (!id) {
+            delete card.dataset.ppRatingId;
+            setCardRating(card, null);
+            return;
+        }
+        card.dataset.ppRatingId = id;
+        setCardRating(card, nativeRatings.get(id) || nativeCardRating(card, link, id));
+    }
+    for (const card of grid.children) update(card);
+    ratingObserver = new MutationObserver(records => {
+        const cards = new Set();
+        for (const record of records) {
+            if (record.target === grid) {
+                for (const node of record.addedNodes) {
+                    if (node.nodeType === 1) cards.add(node);
+                }
+            } else {
+                let node = record.target;
+                while (node && node.parentElement !== grid) node = node.parentElement;
+                if (node) cards.add(node);
+            }
+        }
+        for (const card of cards) update(card);
+    });
+    ratingObserver.observe(grid, { childList: true, subtree: true, attributeFilter: ['href'] });
+}
+
+function stopNativeRatings() {
+    ratingObserver?.disconnect();
+    ratingObserver = null;
+    if (nativeRatingGrid) {
+        for (const card of nativeRatingGrid.children) {
+            delete card.dataset.ppRatingId;
+            setCardRating(card, null);
+        }
+    }
+    nativeRatingGrid = null;
+    nativeRatings.clear();
+}
+
+function clearLocalAge() {
+    stopNativeRatings();
+    delete document.documentElement.dataset.ppLocalAge;
+}
+
+function localAgeBar(content) {
+    installGroupStyle();
+    const key = sortControlFieldId(content, 'LocalAge');
+    const labels = localAgeLabels[g_language] || localAgeLabels[1];
+    const bar = document.createElement('div');
+    bar.className = 'pp-local-age mx-auto [width:calc(var(--columns)*80px+(var(--columns)-1)*24px)] box-border';
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', labels[0]);
+    bar.append(labels[0]);
+    const note = document.createElement('small');
+    note.setAttribute('role', 'status');
+    note.textContent = labels[4];
+    function select(mode) {
+        document.documentElement.dataset.ppLocalAge = mode;
+        for (const button of bar.querySelectorAll('button')) {
+            button.setAttribute('aria-pressed', String(button.value === mode));
+        }
+    }
+    for (const [index, mode] of LOCAL_AGE_MODES.entries()) {
+        const button = groupButton(labels[index + 1], () => {
+            if (!bar.isConnected || location.href !== initialUrl) return;
+            try {
+                const settings = JSON.parse(localStorage.getItem('gmc-frame') || '{}');
+                if (!isPlainSettingsObject(settings)) throw new Error('Invalid settings');
+                settings[key] = mode;
+                SetLocalStorage('gmc-frame', settings);
+                GMC.set(key, mode);
+                note.textContent = labels[4];
+            } catch (error) {
+                note.textContent = labels[5];
+                iLog.w('Cannot save local age filter: ' + error);
+            }
+            select(mode);
+        });
+        button.value = mode;
+        bar.append(button);
+    }
+    bar.append(note);
+    const saved = GMC.get(key);
+    select(LOCAL_AGE_MODES.includes(saved) ? saved : 'all');
+    return bar;
 }
 
 function groupButton(text, action) {
@@ -7030,6 +7198,9 @@ function installGroupStyle() {
         '.pp-preload progress{width:clamp(90px,15vw,180px);height:10px}',
         '.pp-preload-status{font-variant-numeric:tabular-nums}',
         '.pp-group-grid.pp-sorted-grid>li{display:list-item!important}',
+        'html[data-pp-local-age=safe] body [data-pp-rating=r18],html[data-pp-local-age=r18] body [data-pp-rating=safe]{display:none!important}',
+        '.pp-local-age{display:flex;align-items:center;flex:0 0 100%;gap:6px;flex-wrap:wrap;margin:0 auto 10px;color:var(--charcoal-text1)}',
+        '.pp-local-age small{color:var(--charcoal-text2)}',
         '#pp-group-jumps{position:fixed;bottom:48px;right:18px;z-index:10000;display:flex;flex-direction:column;gap:5px}',
         '#pp-group-jumps button{border-radius:18px;background:#262932;color:#fff;border:1px solid #767985;box-shadow:0 2px 5px #0003;font-weight:600;font-size:13px;min-height:34px}',
         '#pp-group-jumps button:hover,#pp-group-jumps button:focus-visible{background:#007460}',
@@ -7436,6 +7607,8 @@ async function mountSortBatches(options) {
         return;
     }
     if (!current()) throw new Error('Group page or account changed');
+    stopNativeRatings();
+    host.prepend(localAgeBar(content));
     grid.before(host);
     if (split) mountGroupJumps(host, labels);
     const pager = options.pager && $(options.pager);
@@ -7708,6 +7881,10 @@ let SortControls = (function () {
     function findAnchor(content) {
         if (content === 'illust') {
             let container = Pages[g_pageType].GetImageListContainer();
+            if (!container?.isConnected) {
+                container = g_pageType === PageType.Search ?
+                    document.querySelector('[data-ga4-label="works_content"] > div:last-child') : findWorksGridCommon().container;
+            }
             return container ? $(container) : null;
         }
         if (g_pageType == PageType.NovelSearch) {
@@ -8145,15 +8322,21 @@ let SortControls = (function () {
         return settings.pageFilterState === 'failed' ? message + ' · ' + copy.failed : message;
     }
 
-    // 守护开始排序栏：pixiv 重新渲染时可能把栏移除。地址已变化则停止；栏被移除而网格仍在，则重新插入；
-    // 网格也不在文档中，说明列表被重新渲染，停止守护。
-    function guardStartBar(bar, anchor, url) {
+    // Pixiv 可能替换整个列表。重新定位后继续使用原来的控件，保留未提交的筛选条件。
+    function guardStartBar(bar, anchor, url, content) {
         stopBarTimer();
         barTimer = setInterval(function () {
             try {
                 if (location.href !== url) {
                     stopBarTimer();
                     return;
+                }
+                if (!anchor.get(0).isConnected) {
+                    const replacement = findAnchor(content);
+                    if (!replacement?.get(0)?.isConnected) return;
+                    anchor = replacement;
+                    observeNativeRatings(anchor.get(0), content);
+                    anchor.before(bar);
                 }
                 if (document.documentElement.contains(bar.get(0))) {
                     bar.triggerHandler('pp-refresh-pages');
@@ -8163,11 +8346,6 @@ let SortControls = (function () {
                         const message = pageFilterResult(anchor.get(0), g_settings, copy);
                         if (result.textContent !== message) result.textContent = message;
                     }
-                    return;
-                }
-                if (!document.documentElement.contains(anchor.get(0))) {
-                    iLog.i('Start sort bar: works list was re-rendered, stop guarding.');
-                    stopBarTimer();
                     return;
                 }
                 anchor.before(bar);
@@ -8196,6 +8374,7 @@ let SortControls = (function () {
             saveAndReload(button, content, { Enable: false }, page);
         });
         let note = $('<p id="pp-stop-sort-hint" style="font-size: 12px; margin-top: 6px; color: var(--charcoal-text2);"></p>').text(hint);
+        loading.prepend(localAgeBar(content));
         loading.append($('<div id="pp-stop-sort-box" style="margin-top: 12px;"></div>').append(button, note));
     }
 
@@ -8230,13 +8409,14 @@ let SortControls = (function () {
                 }
                 let anchor = findAnchor(content);
                 if (anchor != null) {
-                    bar ??= buildStartBar(content, page);
+                    if (!bar) bar = buildStartBar(content, page).prepend(localAgeBar(content));
+                    observeNativeRatings(anchor.get(0), content);
                     anchor.before(bar);
                     if (page === 'Member') bar.triggerHandler('pp-refresh-pages');
                 }
                 // 网格缺失，或取到的网格已脱离文档而使 before 没有插入时，等下一轮重新取网格。
                 if (bar && document.documentElement.contains(bar.get(0))) {
-                    guardStartBar(bar, anchor, url);
+                    guardStartBar(bar, anchor, url, content);
                 } else if (giveUp) {
                     stopBarTimer();
                     iLog.w('Start sort bar: works list not found after 10s, skipped.');
@@ -8258,6 +8438,7 @@ let SortControls = (function () {
     // 站内跳转时一并移除绑定旧排序批次的按钮。
     function reset() {
         removeStartBar();
+        clearLocalAge();
         $('#pp-stop-sort-box').remove();
         document.querySelector('#pp-bookmark-groups,#pp-sort-batches')?.dispatchEvent(new Event('pp-groups-close'));
         $('#pp-novel-sort-actions').remove();
