@@ -5,7 +5,7 @@
 // @name:zh-CN          Pixiv Previewer Plus
 // @name:zh-TW          Pixiv Previewer Plus
 // @namespace           https://github.com/LightlyFloat/pixiv-previewer-plus
-// @version             4.3.0
+// @version             4.3.1
 // @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数，并可在不排序时按收藏数隐藏当前页的低收藏作品。设置可导出为文件，并导入到其他浏览器。
 // @description:en     Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus extends sorting to user and bookmark pages (illustrations/manga, novels; six setting groups). Without sorting, shows favorite counts on thumbnails of search, following, discovery, user, new works, bookmark and recommendation pages, can hide works below a set count on this page. Settings export/import.
 // @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示し、ソートしない場合も現在のページのお気に入り数が少ない作品を非表示にできます。設定はファイルにエクスポートし、別のブラウザにインポートできます。
@@ -6441,6 +6441,23 @@ let BookmarkCountBadge = (function () {
         }
     }
 
+    // 筛选后 Pixiv 会给移入视口的卡片补载缩略图。用户继续浏览时再为这些卡片请求详情。
+    let deferredBadges = null;
+    function resumeBadges(event) {
+        if (event?.type === 'keydown' && !['PageDown', 'PageUp', 'ArrowDown', 'ArrowUp', 'Home', 'End', ' '].includes(event.key)) return;
+        if (event?.type === 'pointerdown' && event.target.closest?.('.pp-local-age')) return;
+        deferredBadges?.abort();
+        deferredBadges = null;
+    }
+
+    function deferNewBadges() {
+        if (!timer || deferredBadges) return;
+        deferredBadges = new AbortController();
+        for (const type of ['wheel', 'touchmove', 'keydown', 'pointerdown']) {
+            window.addEventListener(type, resumeBadges, { capture: true, passive: true, signal: deferredBadges.signal });
+        }
+    }
+
     function tick() {
         if (!Pages[g_pageType]) {
             return;
@@ -6467,7 +6484,7 @@ let BookmarkCountBadge = (function () {
                 inject(this, cache[id][0]);
                 if (!needDetails) return;
             }
-            if (!pending.has(id)) {
+            if (!deferredBadges && !pending.has(id)) {
                 pending.add(id);
                 queue.push({ id: id, attempt: 1 });
             }
@@ -6480,6 +6497,7 @@ let BookmarkCountBadge = (function () {
 
     function stop() {
         runId++;
+        resumeBadges();
         clearFavHidden();
         badgeOn = false;
         filterOn = false;
@@ -6522,7 +6540,7 @@ let BookmarkCountBadge = (function () {
         tick();
     }
 
-    return { start: start, stop: stop };
+    return { start, stop, deferNewBadges };
 })();
 // 当前地址的小说排序数据来源，不支持的地址返回 null。用户页只支持 /users/{id}/novels 本身，
 // 带标签的子路径需要另一个接口取数，不在此处理。
@@ -6548,13 +6566,14 @@ function getNovelSortSource() {
     return null;
 }
 
-// 小说网格：含小说链接的 li 最多的 ul。不依赖 styled-components 生成的类名。
+// 作者页的“系列”可能先出现。作品卡片有收藏按钮或标签链接，系列缩略图只有小说链接。
 function findUserListNovelGrid() {
     let best = null;
     let bestCount = 0;
     $('ul').each(function (i, ul) {
         let count = $(ul).children('li').filter(function () {
-            return $(this).find('a[href*="/novel/show.php?id="]').length > 0;
+            if (!this.querySelector('a[href*="/novel/show.php?id="]')) return false;
+            return g_pageType !== PageType.MemberNovel || !!this.querySelector('button, a[href*="/tags/"]');
         }).length;
         if (count > bestCount) {
             best = ul;
@@ -7045,6 +7064,9 @@ function localAgeBar(content) {
     for (const [index, mode] of LOCAL_AGE_MODES.entries()) {
         const button = groupButton(labels[index + 1], () => {
             if (!bar.isConnected || location.href !== initialUrl) return;
+            if (content === 'illust' && nativeRatingGrid && document.documentElement.dataset.ppLocalAge !== mode) {
+                BookmarkCountBadge.deferNewBadges();
+            }
             try {
                 const settings = JSON.parse(localStorage.getItem('gmc-frame') || '{}');
                 if (!isPlainSettingsObject(settings)) throw new Error('Invalid settings');
@@ -8805,7 +8827,7 @@ function Load() {
         }
     }
     if (g_pageType >= 0) {
-        iLog.i('Current page is ' + Pages[g_pageType].PageTypeString);
+        iLog.i('Current page is ' + Pages[g_pageType].PageTypeString + ' · Pixiv Previewer Plus ' + getScriptVersionForExport());
     } else {
         iLog.w('Unsupported page.');
         clearInterval(loadInterval);
