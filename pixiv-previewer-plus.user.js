@@ -5,7 +5,7 @@
 // @name:zh-CN          Pixiv Previewer Plus
 // @name:zh-TW          Pixiv Previewer Plus
 // @namespace           https://github.com/LightlyFloat/pixiv-previewer-plus
-// @version             4.1.0
+// @version             4.2.0
 // @description         显示预览图（支持单图，多图，动图）；动图压缩包下载；搜索页按热门度（收藏数）排序并显示收藏数。Plus 版本将收藏数排序扩展至用户页与收藏页，覆盖插画漫画与小说，六种页面与内容组合各有独立的排序设置；不排序时也在搜索页、关注页、发现页、用户页、大家的新作品页、收藏页与作品页相关推荐的缩略图上显示收藏数，并可在不排序时按收藏数隐藏当前页的低收藏作品。设置可导出为文件，并导入到其他浏览器。
 // @description:en     Display preview images (support single image, multiple images, moving images); Download animation(.zip); Sorting the search page by favorite count(and display it). Plus extends sorting to user and bookmark pages (illustrations/manga, novels; six setting groups). Without sorting, shows favorite counts on thumbnails of search, following, discovery, user, new works, bookmark and recommendation pages, can hide works below a set count on this page. Settings export/import.
 // @description:ja      プレビュー画像の表示（単一画像、複数画像、動画のサポート）; アニメーションのダウンロード（.zip）; お気に入りの数で検索ページをソートします（そして表示します）。Plus 版はお気に入り数による並べ替えをユーザーページとブックマークページに拡張し、イラスト・漫画と小説の両方に対応、6 つのページと作品種別の組み合わせごとに独立したソート設定を備えます。ソートしない場合も、検索・フォロー・発見・ユーザー・新着・ブックマークの各ページと作品ページのおすすめのサムネイルにお気に入り数を表示し、ソートしない場合も現在のページのお気に入り数が少ない作品を非表示にできます。設定はファイルにエクスポートし、別のブラウザにインポートできます。
@@ -33,7 +33,7 @@
  * 基线版本：3.8.7
  * 基线获取日期：2026-09-29
  * 基线来源：https://raw.githubusercontent.com/Ocrosoft/PixivPreviewer/master/pixiv%20previewer.user.js
- * 本文件修改日期：2026-12-29
+ * 本文件修改日期：2026-12-30
  * 发布渠道：Greasy Fork 未列出脚本，经发布仓库 https://github.com/LightlyFloat/pixiv-previewer-plus 以 webhook 同步
  *
  * Pixiv Previewer Plus 独立按主版本号、次版本号和修订号发布，当前版本见 @version。
@@ -1914,7 +1914,7 @@ function showSortFailure(grid, reason, retry) {
         }).appendTo(notice);
     $(grid).before(notice);
 }
-// 判断卡片能否作为排序重建的模板。须与 clearAndUpdateWorks 模板提取阶段的必需元素一一对应：
+// 判断卡片能否作为排序重建的模板。须与 renderArtworkCards 模板提取阶段的必需元素一一对应：
 // 已被 processElementListCommon 处理的 .pp-control、其首个链接内已载入的缩略图、
 // 链接之后的收藏按钮区、链接内末尾的标签区，以及 .pp-control 之后的标题区。
 function isUsableCardTemplate(el) {
@@ -4699,18 +4699,9 @@ function readyArtworkCard(grid) {
     return null;
 }
 
-// 同时去掉目标地址和可见箭头。键盘和工具栏也必须遵守末页状态。
-function setPageLink(button, href, disabled) {
-    if (disabled) {
-        button.removeAttr('href').attr('aria-disabled', 'true').attr('hidden', 'hidden').hide();
-    } else {
-        button.removeAttr('hidden').attr('aria-disabled', 'false').attr('href', href).show();
-    }
-}
-
 function PixivSK(callback, templateChecked, onDeferred) {
     if ($('#pp-loading').length) return;
-    const sortUrl = location.href;
+    let sortUrl = location.href;
     $('#pp-sort-failure').remove();
     // 不合理的设定
     if (g_settings.pageCount < 1 || g_settings.favFilter < 0) {
@@ -4724,14 +4715,6 @@ function PixivSK(callback, templateChecked, onDeferred) {
     let useLegacyArtworkUrlRule = false;
     // 当前加载的是第几张页面
     let currentPage = 0;
-    // 获取到的作品
-    let works = [];
-    // 作品数量
-    let worksCount = 0;
-    let reachedEnd = false;
-    let pageRange = null;
-
-    // 排序数据来源由页面类型决定：搜索页沿用上游逻辑，用户页与收藏页走 collectUserListWorks。
     let sortSource = getIllustSortSource(location.href);
     if (sortSource == null) {
         iLog.w('Sorting is not supported on this page.');
@@ -4740,8 +4723,6 @@ function PixivSK(callback, templateChecked, onDeferred) {
         }
         return;
     }
-    // 用户页与收藏页每页固定 48 件，2026-09-30 实测 artworks 子标签与收藏页的网格均为 48 个 li。
-    const USER_LIST_PAGE_SIZE = worksPerPage('illust', 'Member');
     let isOwnBookmarkPage = false;
     if (sortSource.kind === 'bookmark') {
         try {
@@ -4823,36 +4804,6 @@ function PixivSK(callback, templateChecked, onDeferred) {
         return location.origin + '/ajax/search/' + apiType + '/' + encodeURIComponent(word) + '?word=' + encodeURIComponent(word) + '&' + apiParams.toString();
     }
 
-    async function getWorks() {
-        const seen = new Set();
-        for (let i = 0; i < g_settings.pageCount; i++) {
-            if (location.href !== sortUrl) throw new Error('Page changed');
-            $('#pp-progress').text(Texts[g_language].sort_getWorks.replace('%1', i + 1).replace('%2', g_settings.pageCount));
-            const url = getArtworkAjaxUrl(currentSearchWord, currentPage + i, currentApiType, useLegacyArtworkUrlRule);
-            const { body } = await fetchPixivListJson(url);
-            const list = body.illustManga || body.manga || body.illust;
-            const rows = list?.data;
-            if (!Array.isArray(rows)) throw new Error('Invalid artwork list on page ' + (currentPage + i));
-            if (i === 0) pageRange = searchPageRange('illust', currentPage, list);
-            if (!rows.length) {
-                reachedEnd = true;
-                break;
-            }
-            for (const work of rows) {
-                if (!work?.id || work.isMasked || seen.has(String(work.id))) continue;
-                seen.add(String(work.id));
-                works.push(work);
-            }
-            if (pageRange && currentPage + i >= pageRange.lastPage) {
-                reachedEnd = true;
-                break;
-            }
-        }
-        worksCount = works.length;
-        if (!worksCount) throw new Error('No works collected');
-        GetBookmarkCountUsingFetch(0);
-    }
-
     async function getFollowingOfType(userId, type, task) {
         const ids = [];
         const limit = 100;
@@ -4880,16 +4831,6 @@ function PixivSK(callback, templateChecked, onDeferred) {
         if (task) await task.checkpoint();
         SetLocalStorage(key, following);
         return following;
-    }
-
-    let sortedStats;
-    let artworkOrder;
-    async function filterAndSort(sortType) {
-        if (!artworkOrder) artworkOrder = artworkSorter(works, g_settings, isOwnBookmarkPage, getFollowingOfCurrentUser);
-        const result = await artworkOrder(sortType);
-        works = result.rows;
-        sortedStats = result.stats;
-        sortedStats.pageRange = pageRange;
     }
 
     if (sortSource.kind !== 'search') {
@@ -5046,177 +4987,12 @@ function PixivSK(callback, templateChecked, onDeferred) {
         }
     };
 
-    // 分页只在排序成功后修改，失败时仍可用原站分页。
-    function updateArtworkPager() {
-        let pageSelectorDiv = Pages[g_pageType].GetPageSelector();
-        if (pageSelectorDiv == null || $(pageSelectorDiv).length === 0) {
-            iLog.w('Cannot find page selector, skipping pagination controls modification.');
-        } else if ($(pageSelectorDiv).find('a').length > 2) {
-            let pageButton = $(pageSelectorDiv).find('a').get(1);
-            let newPageButtons = [];
-            let pageButtonString = 'Previewer';
-            for (let i = 0; i < 9; i++) {
-                let newPageButton = pageButton.cloneNode(true);
-                $(newPageButton).find('span').text(pageButtonString[i]);
-                newPageButtons.push(newPageButton);
-            }
-
-            $(pageSelectorDiv).find('button').remove();
-            $(pageSelectorDiv).find('a').slice(1, -1).remove();
-
-            for (let i = 0; i < 9; i++) {
-                $(pageSelectorDiv).find('a:last').before(newPageButtons[i]);
-            }
-
-            $(pageSelectorDiv).find('a').attr('href', 'javascript:;');
-
-            let pageUrl = location.href;
-            if (pageUrl.indexOf('&p=') == -1 && pageUrl.indexOf('?p=') == -1) {
-                if (pageUrl.indexOf('?') == -1) {
-                    pageUrl += '?p=1';
-                } else {
-                    pageUrl += '&p=1';
-                }
-            }
-            let prevPageUrl = pageUrl.replace(/p=\d+/, 'p=' + (currentPage - g_settings.pageCount > 1 ? currentPage - g_settings.pageCount : 1));
-            let nextPageUrl = pageUrl.replace(/p=\d+/, 'p=' + (currentPage + g_settings.pageCount));
-            iLog.i('Previous page url: ' + prevPageUrl);
-            iLog.i('Next page url: ' + nextPageUrl);
-            // 重新插入一遍清除事件绑定
-            let prevButton = $(pageSelectorDiv).find('a:first');
-            prevButton.before(prevButton.clone());
-            prevButton.remove();
-            let nextButton = $(pageSelectorDiv).find('a:last');
-            nextButton.before(nextButton.clone());
-            nextButton.remove();
-            setPageLink($(pageSelectorDiv).find('a:first').addClass('pp-prevPage'), prevPageUrl, currentPage === 1);
-            setPageLink($(pageSelectorDiv).find('a:last').addClass('pp-nextPage'), nextPageUrl, reachedEnd);
-        }
-    }
-
-    // 推迟到函数体内的 let 声明全部初始化之后。
-    Promise.resolve().then(() => {
-        if (g_settings.bookmarkGroups) return groupArtworks();
-        return sortSource.kind === 'search' ? getWorks() : collectUserListWorks();
-    })
-        .catch(abortSort);
-
-    let fetchListJson = fetchPixivListJson;
-
-    // 用户页与收藏页的作品收集。产出与搜索页相同的 ArtworkCommonData 数组，
-    // 之后进入同一个收藏数补齐与筛选排序流程。
-    let collectUserListWorks = async function () {
-        let lang = ($('html').attr('lang') || 'zh').split('-')[0];
-        let collected = [];
-        try {
-            if (sortSource.kind === 'user') {
-                // profile/all 一次返回该用户全部作品 id，值为 null，不分页。
-                let all = await fetchListJson('/ajax/user/' + sortSource.userId + '/profile/all?lang=' + lang);
-                let ids = [];
-                sortSource.categories.forEach(function (c) {
-                    if (all.body[c]) {
-                        ids = ids.concat(Object.keys(all.body[c]));
-                    }
-                });
-                // 与 pixiv 默认顺序一致，从新到旧。
-                ids.sort(function (a, b) { return Number(b) - Number(a); });
-                pageRange = listPageRange(currentPage, ids.length, USER_LIST_PAGE_SIZE);
-                let start = (currentPage - 1) * USER_LIST_PAGE_SIZE;
-                let pageIds = ids.slice(start, start + g_settings.pageCount * USER_LIST_PAGE_SIZE);
-                reachedEnd = start + pageIds.length >= ids.length;
-                iLog.i('User has ' + ids.length + ' works in ' + sortSource.categories.join('+') + ', collecting ' + pageIds.length + '.');
-                // profile/illusts 按 id 批量取回 ArtworkCommonData，2026-09-30 实测其 body.works 为以 id 为键的对象，
-                // 字段与收藏页、搜索页的列表项一致，因此可直接复用下游的重建逻辑。
-                for (let i = 0; i < pageIds.length; i += USER_LIST_PAGE_SIZE) {
-                    if (location.href !== sortUrl) throw new Error('Page changed');
-                    $('#pp-progress').text(Texts[g_language].sort_getWorks.replace('%1', i / USER_LIST_PAGE_SIZE + 1).replace('%2', Math.ceil(pageIds.length / USER_LIST_PAGE_SIZE)));
-                    let batch = pageIds.slice(i, i + USER_LIST_PAGE_SIZE);
-                    let query = batch.map(function (id) { return 'ids%5B%5D=' + id; }).join('&');
-                    let json = await fetchListJson('/ajax/user/' + sortSource.userId + '/profile/illusts?' + query + '&work_category=illustManga&is_first_page=0&lang=' + lang);
-                    if (!json.body.works) throw new Error('Invalid artwork profile list');
-                    let got = Object.values(json.body.works);
-                    if (got.length !== batch.length) {
-                        iLog.w('Requested ' + batch.length + ' works but got ' + got.length + '.');
-                    }
-                    collected = collected.concat(got);
-                }
-            } else {
-                // 收藏页与用户页标签筛选均按 offset 分页，body.total 为该范围内的作品总数，
-                // 用于到达末页时提前结束。
-                let listUrl = function (offset) {
-                    if (sortSource.kind === 'userTag') {
-                        return '/ajax/user/' + sortSource.userId + '/' + sortSource.endpoint + '/tag?tag=' + encodeURIComponent(sortSource.tag) +
-                            '&offset=' + offset + '&limit=' + USER_LIST_PAGE_SIZE + '&sensitiveFilterMode=userSetting&lang=' + lang;
-                    }
-                    return '/ajax/user/' + sortSource.userId + '/illusts/bookmarks?tag=' + encodeURIComponent(sortSource.tag) +
-                        '&offset=' + offset + '&limit=' + USER_LIST_PAGE_SIZE + '&rest=' + sortSource.rest +
-                        '&order=' + encodeURIComponent(sortSource.order) + '&mode=' + encodeURIComponent(sortSource.mode) + '&lang=' + lang;
-                };
-                for (let k = 0; k < g_settings.pageCount; k++) {
-                    if (location.href !== sortUrl) throw new Error('Page changed');
-                    $('#pp-progress').text(Texts[g_language].sort_getWorks.replace('%1', k + 1).replace('%2', g_settings.pageCount));
-                    let offset = (currentPage - 1 + k) * USER_LIST_PAGE_SIZE;
-                    let json = await fetchListJson(listUrl(offset));
-                    if (!Array.isArray(json.body.works)) throw new Error('Invalid artwork list');
-                    if (k === 0) pageRange = listPageRange(currentPage, json.body.total, USER_LIST_PAGE_SIZE);
-                    collected.push(...json.body.works);
-                    if (!json.body.works.length || offset + USER_LIST_PAGE_SIZE >= json.body.total) {
-                        reachedEnd = true;
-                        break;
-                    }
-                }
-            }
-        } catch (err) {
-            abortSort('failed to collect works: ' + err);
-            return;
-        }
-
-        // isMasked 为 true 的条目是已删除或不公开的作品，没有可用的缩略图与标题，剔除。
-        // 同时按 id 去重，分页边界上 pixiv 偶尔返回重复条目。
-        let seen = new Set();
-        let maskedCount = 0;
-        works = collected.filter(function (w) {
-            if (!w || !w.id) {
-                return false;
-            }
-            if (w.isMasked) {
-                maskedCount++;
-                return false;
-            }
-            if (seen.has(String(w.id))) {
-                return false;
-            }
-            seen.add(String(w.id));
-            return true;
-        });
-        worksCount = works.length;
-        iLog.i('Collected ' + works.length + ' works, ' + maskedCount + ' masked works removed.');
-        if (works.length === 0) {
-            abortSort('no works collected');
-            return;
-        }
-        GetBookmarkCountUsingFetch(0);
-    };
-
-    let completeCount = 0;
-    let failCount = 0;
-    let detailSuccesses = 0;
-
-    // pixiv 对 /ajax/illust/{id} 有服务端速率限制。上游以 g_maxXhr 默认 64 的并发直接发起请求，
-    // 既不判定状态码也不重试：429 的响应体是 HTML 错误页，对其调用 .json() 会抛 SyntaxError，
-    // 随后 bookmarkCount 被置 0，该作品在收藏数筛选中被当作冷门作品剔除。
-    // 其结果是高收藏作品因一次瞬时限流而消失，且计入「hide by bookmark count」，用户无从分辨。
-    // 此处补上状态码判定、退避重试与并发自适应下调，并在彻底失败时标记为未知而非置 0。
-    // 2026-09-30 实测：搜索页一轮排序中出现 149 次 429，其中 45 件作品在 4 次尝试内未取到。
-    // 持续限流下 4 次不够，提升为 6 次，退避序列约为 0.8、1.6、3.2、6.4、12.8 秒。
+    // 详情请求在限流时降低并发。预加载由用户接手后按前台规则继续。
     const FETCH_MAX_ATTEMPTS = 6;
     const FETCH_BASE_DELAY = 800;
     const FETCH_MIN_CONCURRENCY = 4;
     let effectiveMaxXhr = Number.isSafeInteger(g_maxXhr) && g_maxXhr > 0 ? Math.min(64, g_maxXhr) : 64;
     let stopDetails = false;
-    let rateLimitHits = 0;
-    let networkErrors = 0;
-
     let fetchIllustDetail = async function (illustId, background = false) {
         const url = 'https://www.pixiv.net/ajax/illust/' + illustId;
         const isCurrent = () => !stopDetails && location.href === sortUrl;
@@ -5231,15 +5007,12 @@ function PixivSK(callback, templateChecked, onDeferred) {
                     throw err;
                 }
                 if (err.status === 429) {
-                    ++rateLimitHits;
                     if (effectiveMaxXhr > FETCH_MIN_CONCURRENCY) {
                         effectiveMaxXhr = Math.max(FETCH_MIN_CONCURRENCY, Math.floor(effectiveMaxXhr / 2));
                         iLog.w('Rate limited by pixiv, reducing concurrency to ' + effectiveMaxXhr + '.');
                     }
                 } else if (err.status && err.status < 500) {
                     throw err;
-                } else if (!err.status) {
-                    ++networkErrors;
                 }
                 if (background || attempt === FETCH_MAX_ATTEMPTS || err.name === 'AbortError') throw err;
                 if (err.status !== 429) {
@@ -5254,75 +5027,6 @@ function PixivSK(callback, templateChecked, onDeferred) {
         }
     }
 
-    let GetBookmarkCountUsingFetch = function (index) {
-        if (location.href !== sortUrl) return;
-        if (stopDetails) {
-            abortSort('Detail requests throttled or unavailable');
-            return;
-        }
-        if (index >= works.length) {
-            clearAndUpdateWorks();
-            return;
-        }
-        let batchCount = works.length - index;
-        if (batchCount > effectiveMaxXhr) batchCount = effectiveMaxXhr;
-        const nextBatchIndex = index + batchCount;
-        let completed = 0;
-        let unavailable = 0;
-        for (let i = 0; i < batchCount; i++) {
-            let j = index + i;
-            let illustId = works[j].id;
-            fetchIllustDetail(illustId)
-                .then(json => {
-                    if (json && !json.error && Number.isFinite(json.body?.bookmarkCount)) {
-                        detailSuccesses++;
-                        works[j].bookmarkCount = json.body.bookmarkCount;
-                        works[j].likeCount = json.body.likeCount;
-                        works[j].viewCount = json.body.viewCount;
-                        iLog.d('IllustId: ' + works[j].id + ', bookmarkCount: ' + works[j].bookmarkCount);
-                    } else {
-                        iLog.w('Illust ' + illustId + ' returned an error: ' + (json && json.message));
-                        works[j].bookmarkCountUnavailable = true;
-                    }
-                })
-                .catch(err => {
-                    iLog.e('Fetch failed for illustId ' + illustId + ': ' + err);
-                    works[j].bookmarkCountUnavailable = true;
-                    if (!err.status || err.status === 429 || err.status >= 500) unavailable++;
-                    ++failCount;
-                })
-                .finally(() => {
-                    let text = Texts[g_language].sort_getBookmarkCount.replace('%1', ++completeCount).replace('%2', works.length);
-                    if (failCount > 0) {
-                        text += ' (' + failCount + ' failed)';
-                    }
-                    $('#pp-loading').find('#pp-progress').text(text);
-                    if (++completed === batchCount) {
-                        // 整批持续限流或离线时停止，避免后续数千件作品逐批耗尽重试。
-                        if (unavailable === batchCount && (detailSuccesses === 0 ||
-                            (batchCount >= Math.min(4, effectiveMaxXhr) && nextBatchIndex < works.length))) {
-                            stopDetails = true;
-                        }
-                        GetBookmarkCountUsingFetch(nextBatchIndex);
-                    }
-                });
-        }
-    }
-
-    /*
-    li
-    -div
-    --div
-    ---div
-    ----div
-    -----div
-    ------a
-    -------div: 多图标签、R18标签
-    -------div: 里面是 img （以及 svg 动图标签）
-    ------div: 里面是 like 相关的元素
-    ---a: 作品标题，跳转链接
-    ---div: 作者头像和昵称
-    */
     // sortType: 0：收藏（喜欢）；1：点赞；2：查看
     async function renderArtworkCards(works, sortType) {
         if (works.length && imageElementTemplate == null) {
@@ -5656,12 +5360,12 @@ function PixivSK(callback, templateChecked, onDeferred) {
         });
     }
 
-    async function groupArtworks() {
-        const lookup = groupLookup('illust', sortSource, page => getArtworkAjaxUrl(currentSearchWord, page,
-            currentApiType, useLegacyArtworkUrlRule), sortUrl);
-        const source = bookmarkGroupSource(lookup, isOwnBookmarkPage);
+    async function sortArtworkBatches() {
+        const lookup = batchLookup('illust', sortSource, page => getArtworkAjaxUrl(currentSearchWord, page,
+            currentApiType, useLegacyArtworkUrlRule), () => sortUrl);
+        const source = batchSource(lookup, isOwnBookmarkPage);
         const pending = new Map();
-        const cache = groupCountCache();
+        const cache = g_settings.bookmarkGroups ? groupCountCache() : null;
         async function detail(id, task) {
             const key = String(id);
             while (!pending.has(key) && pending.size >= effectiveMaxXhr) {
@@ -5680,119 +5384,35 @@ function PixivSK(callback, templateChecked, onDeferred) {
         }
         async function prepare(rows, profile, order, progress, task) {
             let details = 0;
-            if (groupNeedsCounts(profile, order)) {
+            if (batchNeedsCounts(profile, order)) {
                 if (!task.background) stopDetails = false;
                 const capacity = () => Math.min(effectiveMaxXhr, detailCooldown.capacity());
-                details = await loadGroupDetails(rows, detail, capacity, progress, order, task, cache);
+                details = await loadBatchDetails(rows, detail, capacity, progress, order, task, cache);
             }
             await task.checkpoint();
             task.report(0, 0, 'sorting');
-            const result = await artworkSorter(rows, profile, true, () => getFollowingOfCurrentUser(task))(order);
+            const ignoreFavorite = g_settings.bookmarkGroups || isOwnBookmarkPage;
+            const result = await artworkSorter(rows, profile, ignoreFavorite, () => getFollowingOfCurrentUser(task))(order);
             return { ...result, details };
         }
-        await mountBookmarkGroups({ content: 'illust', source, cache, grid: imageContainer, startPage: currentPage,
+        await mountSortBatches({ content: 'illust', source, cache, grid: imageContainer, startPage: currentPage,
             pager: Pages[g_pageType].GetPageSelector(), prepare, render: renderArtworkCards,
             bind(container, beginChange) {
                 bindArtworkCards(container, beginChange);
                 if (g_settings.enablePreview) PixivPreview(container);
             },
+            changeUrl(url) { sortUrl = url; },
             ready: callback,
         });
     }
 
-    let clearAndUpdateWorks = function (sortType = g_settings.resumeSortType || 0) {
-        filterAndSort(sortType).then(async function () {
-            if (location.href !== sortUrl) return;
-            let container = Pages[g_pageType].GetImageListContainer();
-            // 网格若已脱离页面，不能把结果插入旧网格。
-            if (!container?.isConnected) {
-                abortSort('cannot find image container for current page type');
-                return;
-            }
-            const cards = await renderArtworkCards(works, sortType);
-            if (location.href !== sortUrl) return;
-            $(container)[0].replaceChildren(cards);
-            if (!$('#sortTypeButtons').length) updateArtworkPager();
-
-            bindArtworkCards(container);
-
-            if (works.length === 0) {
-                // 保留网格本身，供下方插入取消排序按钮。替换 outerHTML 会使引用脱离文档。
-                const grid = $(container)[0];
-                const empty = document.createElement(grid.localName === 'ul' ? 'li' : 'div');
-                empty.style.cssText = 'grid-column:1/-1;width:100%;padding:32px 0;text-align:center;color:var(--charcoal-text1)';
-                empty.textContent = Texts[g_language].sort_noWork.replace('%1', worksCount);
-                grid.appendChild(empty);
-            }
-
-            // 恢复显示
-            $('#pp-loading').remove();
-            $(container).show();
-
-            // 移除 pixiv 对网格中靠后卡片的隐藏，确保所有排序后的作品都能显示。
-            // pixiv 以 insertRule 注入形如 .类名:nth-child(n+N) { display: none; } 的规则，不出现在 <style> 文本中。
-            // 2026-10-05 实测：收藏页与用户页标签为 .duGQBZ 的 n+61，用户主页为 .XmacQ 的 n+25，
-            // 窄屏另有 n+21 与 n+9。类名与阈值因页面而异，且随 pixiv 的构建变化，所以不逐条按类名覆盖，
-            // 而是给重建后的网格打标记类，统一覆盖其直接子项。重建出的每张卡片都是筛选后应当显示的作品，
-            // 强制显示不会露出被筛掉的内容。搜索页的网格子项不是 li，不受影响，该页本来也没有这类限制。
-            $(container).addClass('pp-sorted-grid');
-            const styleId = 'pp-remove-nth-child-limit';
-            if (!document.getElementById(styleId)) {
-                const style = document.createElement('style');
-                style.id = styleId;
-                style.textContent = '.pp-sorted-grid > li { display: list-item !important; }';
-                document.head.appendChild(style);
-            }
-
-            if ($('#sortTypeButtons').length == 0) {
-                let sortDiv = $('<div id="sortTypeButtons" class="mx-auto [width:calc(var(--columns)*80px+(var(--columns)-1)*24px)] box-border" style="display:flex; margin-bottom: 10px;"></div>');
-                let bookmarkSortButton = $('<div style="cursor: pointer; box-sizing: border-box;text-decoration: none;display: flex;-webkit-box-align: center;align-items: center;border-radius: 4px;height: 40px;padding-right: 24px;padding-left: 24px;color: var(--charcoal-text5);background-color: rgb(131, 126, 200);">' + Texts[g_language].sort_sortByBookmark + '</div>');
-                let likeSortButton = $('<div style="cursor: pointer; box-sizing: border-box;text-decoration: none;display: flex;-webkit-box-align: center;align-items: center;border-radius: 4px;height: 40px;padding-right: 24px;padding-left: 24px;color: var(--charcoal-text5);background-color: rgb(200, 126, 173); margin-left: 10px;">' + Texts[g_language].sort_sortByLike + '</div>');
-                let viewSortButton = $('<div style="cursor: pointer; box-sizing: border-box;text-decoration: none;display: flex;-webkit-box-align: center;align-items: center;border-radius: 4px;height: 40px;padding-right: 24px;padding-left: 24px;color: var(--charcoal-text5);background-color: rgb(130, 200, 126); margin-left:10px">' + Texts[g_language].sort_sortByView + '</div>');
-                bookmarkSortButton.click(() => clearAndUpdateWorks(0));
-                likeSortButton.click(() => clearAndUpdateWorks(1));
-                viewSortButton.click(() => clearAndUpdateWorks(2));
-                if (works.length) sortDiv.append(bookmarkSortButton, likeSortButton, viewSortButton);
-                SortControls.appendCancel(sortDiv, sortedStats);
-                $(container).before(sortDiv);
-            }
-
-            Pages[g_pageType].ProcessPageElements();
-
-            // 监听键盘的左右键，用来翻页
-            $(document).keydown(function (e) {
-                if (g_settings.pageByKey != 1) {
-                    return;
-                }
-                if (e.keyCode == 39) {
-                    let btn = $('.pp-nextPage');
-                    if (btn.length < 1 || btn.attr('hidden') == 'hidden') {
-                        return;
-                    }
-                    // 很奇怪不能用 click()
-                    location.href = btn.attr('href');
-                } else if (e.keyCode == 37) {
-                    let btn = $('.pp-prevPage');
-                    if (btn.length < 1 || btn.attr('hidden') == 'hidden') {
-                        return;
-                    }
-                    location.href = btn.attr('href');
-                }
-            });
-
-            if (callback) {
-                callback();
-            }
-        }).catch(abortSort);
-    }
-};
+    sortArtworkBatches().catch(abortSort);
+}
 
 /* ---------------------------------------- 小说 ---------------------------------------- */
 function PixivNS(callback) {
-    const startUrl = location.href;
+    let startUrl = location.href;
     let activeGrid;
-    let reachedEnd = false;
-    let pageRange = null;
     let loading;
 
     function getSearchParamsWithoutPage() {
@@ -6012,32 +5632,6 @@ function PixivNS(callback) {
     }
 
 
-    async function getNovelByPage(key, from, to) {
-        const useLegacy = isLegacyNovelSearchPage();
-        const list = [];
-        const seen = new Set();
-        for (let page = from; page < to; page++) {
-            if (location.href !== startUrl) throw new Error('Page changed');
-            if (loading) updateProgress(Texts[g_language].nsort_getWorks.replace('1%', page - from + 1).replace('2%', to - from));
-            const json = await fetchPixivListJson(getNovelAjaxUrl(key, page, useLegacy));
-            const rows = json.body.novel?.data;
-            if (!Array.isArray(rows)) throw new Error('Invalid novel list on page ' + page);
-            if (page === from) pageRange = searchPageRange('novel', from, json.body.novel);
-            if (!rows.length) {
-                reachedEnd = true;
-                break;
-            }
-            if (pageRange && page >= pageRange.lastPage) reachedEnd = true;
-            for (const novel of rows) {
-                if (!novel?.id || novel.isMasked || seen.has(String(novel.id))) continue;
-                seen.add(String(novel.id));
-                list.push(novel);
-            }
-            if (reachedEnd) break;
-        }
-        return list;
-    }
-
     // ignoreHideFavorite 用于自己的收藏页：那里每件作品都已收藏，「隐藏已收藏」会把整页清空。
     function sortNovel(list, ignoreHideFavorite, stats = {}, settings = g_settings, original = false) {
         updateProgress(Texts[g_language].nsort_sorting);
@@ -6144,36 +5738,27 @@ function PixivNS(callback) {
         });
     }
 
-    async function groupNovels(src, first, own, key) {
+    async function sortNovelBatches(src, first, own, key) {
         const template = getNovelTemplate(activeGrid);
         const search = src.kind === 'search';
-        const lookup = groupLookup('novel', src, page => getNovelAjaxUrl(key, page, isLegacyNovelSearchPage()), startUrl);
-        const source = bookmarkGroupSource(lookup, own);
-        await mountBookmarkGroups({ content: 'novel', source, grid: activeGrid[0], startPage: first,
+        const lookup = batchLookup('novel', src, page => getNovelAjaxUrl(key, page, isLegacyNovelSearchPage()), () => startUrl);
+        const source = batchSource(lookup, own);
+        await mountSortBatches({ content: 'novel', source, grid: activeGrid[0], startPage: first,
             pager: search ? Pages[PageType.NovelSearch].GetPageSelector() : findWorksGridCommon().pageSelector,
             prepare(rows, profile, order, progress) {
                 progress(0, 0, 'sorting');
                 const stats = {};
-                return { rows: sortNovel(rows, true, stats, profile, order === -1), stats, details: 0 };
+                return { rows: sortNovel(rows, g_settings.bookmarkGroups || own, stats, profile, order === -1), stats, details: 0 };
             },
             render: rows => renderNovelCards(rows, template, search),
             bind: (container, beginChange) => bindNovelCards($(container), beginChange),
-            ready() { loading = null; },
+            changeUrl(url) { startUrl = url; },
+            ready() {
+                loading = null;
+                g_novelFavFilterStop?.();
+                g_novelFavFilterStop = null;
+            },
         });
-    }
-
-    async function rearrangeNovel(list, total, isSearch) {
-        const ul = activeGrid;
-        const fragment = await renderNovelCards(list, list.length ? getNovelTemplate(ul) : null, isSearch, total);
-        if (location.href !== startUrl || !ul[0].isConnected) throw new Error('Novel grid changed');
-        // 成功后再停掉单页筛选，避免失败时影响原卡片。
-        if (g_novelFavFilterStop) {
-            g_novelFavFilterStop();
-            g_novelFavFilterStop = null;
-        }
-        ul[0].replaceChildren(fragment);
-        bindNovelCards(ul);
-        iLog.i('Novel sort complete: ' + list.length + '/' + total);
     }
 
     function getKeyWord() {
@@ -6251,70 +5836,6 @@ function PixivNS(callback) {
         });
     }
 
-    // pagerOverride 供用户页与收藏页传入各自的分页控件，缺省时沿用小说搜索页的分页控件。
-    function changePageSelector(pagerOverride) {
-        let pager = pagerOverride || Pages[PageType.NovelSearch].GetPageSelector();
-        if (!pager || !pager.length || pager.find('a').length < 3) {
-            iLog.d('No novel pager on this page.');
-            return;
-        }
-        let left = pager.find('a:first').clone().attr('aria-disabled', 'false').removeAttr('hidden').addClass('pp-prevPage');
-        let right = pager.find('a:last').clone().attr('aria-disabled', 'false').removeAttr('hidden').addClass('pp-nextPage');
-        let normal = pager.find('a').eq(1).clone().removeAttr('href');
-        let href = location.href;
-        let match = href.match(/[?&]p=(\d+)/);
-        let page = 1;
-        if (match) {
-            page = parseInt(match[1]);
-        } else {
-            if (location.search == '') {
-                href += '?p=1';
-            } else {
-                href += '&p=1';
-            }
-        }
-        pager.empty();
-        let lp = Math.max(1, page - g_settings.novelPageCount);
-        setPageLink(left, href.replace('?p=' + page, '?p=' + lp).replace('&p=' + page, '&p=' + lp), page === 1);
-        pager.append(left);
-        let s = 'Previewer';
-        for (let i = 0; i < s.length; ++i) {
-            let n = normal.clone().text(s[i]);
-            pager.append(n);
-        }
-        let rp = page + g_settings.novelPageCount;
-        setPageLink(right, href.replace('?p=' + page, '?p=' + rp).replace('&p=' + page, '&p=' + rp), reachedEnd);
-        pager.append(right);
-    }
-
-    function listnerToKeyBoard() {
-        $(document).off('keydown.ppNovel').on('keydown.ppNovel', function (e) {
-            if (g_settings.pageByKey != 1) {
-                return;
-            }
-            if (e.keyCode == 39) {
-                let btn = $('.pp-nextPage');
-                if (btn.length < 1 || btn.attr('hidden') == 'hidden') {
-                    return;
-                }
-                location.href = btn.attr('href');
-            } else if (e.keyCode == 37) {
-                let btn = $('.pp-prevPage');
-                if (btn.length < 1 || btn.attr('hidden') == 'hidden') {
-                    return;
-                }
-                location.href = btn.attr('href');
-            }
-        });
-    }
-
-    /* ---------- 用户页与收藏页的小说排序 ----------
-     * 用户和收藏列表共用搜索页的渲染。列表条目已含 bookmarkCount，无需请求单件详情。 */
-
-    // 2026-09-30 实测：收藏页翻页时 pixiv 请求 novels/bookmarks?offset=30&limit=30，
-    // 用户页小说子标签的网格为 30 个 li。设计文档中的 24 为推测值，以实测为准。
-    const USER_NOVEL_PAGE_SIZE = worksPerPage('novel');
-
     // 阅读时长的显示格式，依据 2026-09-30 在中文界面下的实测：readingTime 为秒数，
     // 3131 秒显示为「52分钟」，4245 秒显示为「1小时10分钟」，即按分钟向下取整后拆分小时。
     // 其余界面语言的格式未取证，返回 null，由调用方隐藏该字段而不是显示可能错误的文本。
@@ -6335,57 +5856,7 @@ function PixivNS(callback) {
         return Number.isFinite(v) ? v.toLocaleString('en-US') : String(n);
     }
 
-    // pages 为要取的页数，缺省取设置的统计页数。收藏数独立筛选只取当前页，传 1。
-    async function collectUserListNovels(source, currentPage, pages) {
-        let pageCount = pages || g_settings.novelPageCount;
-        let lang = (document.documentElement.lang || 'zh').split('-')[0];
-        let collected = [];
-        if (source.kind === 'bookmark') {
-            for (let k = 0; k < pageCount; k++) {
-                if (location.href !== startUrl) throw new Error('Page changed');
-                updateProgress(Texts[g_language].sort_getWorks.replace('%1', k + 1).replace('%2', pageCount));
-                let offset = (currentPage - 1 + k) * USER_NOVEL_PAGE_SIZE;
-                let json = await fetchPixivListJson('/ajax/user/' + source.userId + '/novels/bookmarks?tag=' + encodeURIComponent(source.tag) +
-                    '&offset=' + offset + '&limit=' + USER_NOVEL_PAGE_SIZE + '&rest=' + source.rest +
-                    '&order=' + encodeURIComponent(source.order) + '&mode=' + encodeURIComponent(source.mode) + '&lang=' + lang);
-                if (!Array.isArray(json.body.works)) throw new Error('Invalid novel bookmark list');
-                if (k === 0) pageRange = listPageRange(currentPage, json.body.total, USER_NOVEL_PAGE_SIZE);
-                collected.push(...json.body.works);
-                if (!json.body.works.length || offset + USER_NOVEL_PAGE_SIZE >= json.body.total) {
-                    reachedEnd = true;
-                    break;
-                }
-            }
-        } else {
-            // profile/all 的 body.novels 为以小说 id 为键的对象；profile/novels 按 id 批量返回列表项，
-            // 2026-09-30 实测其条目含 bookmarkCount。
-            let all = await fetchPixivListJson('/ajax/user/' + source.userId + '/profile/all?lang=' + lang);
-            let ids = Object.keys(all.body.novels || {}).sort(function (a, b) { return Number(b) - Number(a); });
-            pageRange = listPageRange(currentPage, ids.length, USER_NOVEL_PAGE_SIZE);
-            let start = (currentPage - 1) * USER_NOVEL_PAGE_SIZE;
-            let pageIds = ids.slice(start, start + pageCount * USER_NOVEL_PAGE_SIZE);
-            reachedEnd = start + pageIds.length >= ids.length;
-            for (let i = 0; i < pageIds.length; i += USER_NOVEL_PAGE_SIZE) {
-                if (location.href !== startUrl) throw new Error('Page changed');
-                updateProgress(Texts[g_language].sort_getWorks.replace('%1', i / USER_NOVEL_PAGE_SIZE + 1).replace('%2', Math.ceil(pageIds.length / USER_NOVEL_PAGE_SIZE)));
-                let query = pageIds.slice(i, i + USER_NOVEL_PAGE_SIZE).map(function (id) { return 'ids%5B%5D=' + id; }).join('&');
-                let json = await fetchPixivListJson('/ajax/user/' + source.userId + '/profile/novels?' + query + '&lang=' + lang);
-                if (!json.body.works) throw new Error('Invalid novel profile list');
-                collected.push(...Object.values(json.body.works));
-            }
-        }
-        let seen = new Set();
-        return collected.filter(function (n) {
-            if (!n || !n.id || n.isMasked || seen.has(String(n.id))) {
-                return false;
-            }
-            seen.add(String(n.id));
-            return true;
-        });
-    }
-
     function mainUserList(source) {
-        const ul = activeGrid;
         let isOwnBookmarkPage = false;
         if (source.kind === 'bookmark') {
             try {
@@ -6399,20 +5870,7 @@ function PixivNS(callback) {
 
         showLoading();
         SortControls.attachStop('novel');
-        if (g_settings.bookmarkGroups) {
-            groupNovels(source, currentPage, isOwnBookmarkPage).catch(restore);
-            return;
-        }
-        collectUserListNovels(source, currentPage).then(async function (list) {
-            if (location.href !== startUrl) throw new Error('Page changed');
-            const stats = { pageRange };
-            await rearrangeNovel(sortNovel(list, isOwnBookmarkPage, stats), list.length, false);
-            hideLoading();
-            SortControls.showNovelCancel(ul, stats);
-            const pager = $(findWorksGridCommon().pageSelector);
-            if (pager.length > 0) changePageSelector(pager);
-            listnerToKeyBoard();
-        }).catch(restore);
+        sortNovelBatches(source, currentPage, isOwnBookmarkPage).catch(restore);
     }
 
     /* ---------- 收藏数独立筛选（分组未启用排序） ----------
@@ -6500,8 +5958,11 @@ function PixivNS(callback) {
 
         let begin = function () {
             let currentPage = getCurrentPage();
-            let load = isSearch ? getNovelByPage(keyWord, currentPage, currentPage + 1) : collectUserListNovels(source, currentPage, 1);
-            load.then(function (list) {
+            const lookup = batchLookup('novel', source || { kind: 'search' },
+                page => getNovelAjaxUrl(keyWord, page, isLegacyNovelSearchPage()), () => startUrl);
+            const mode = new URLSearchParams(location.search).get('mode') || 'all';
+            lookup(currentPage, mode).then(function ({ rows }) {
+                const list = rows.filter(work => work?.id && !work.isMasked);
                 if (stopped) {
                     return;
                 }
@@ -6551,7 +6012,6 @@ function PixivNS(callback) {
             return;
         }
         $('#pp-sort-failure').remove();
-        reachedEnd = false;
         const pages = Number(g_settings.novelPageCount);
         g_settings.novelPageCount = Number.isSafeInteger(pages) && pages > 0 ? pages : 3;
         if (g_pageType == PageType.MemberNovel || g_pageType == PageType.BookMarkNovel) {
@@ -6581,20 +6041,7 @@ function PixivNS(callback) {
 
         showLoading();
         SortControls.attachStop('novel');
-        if (g_settings.bookmarkGroups) {
-            groupNovels({kind: 'search'}, currentPage, false, keyWord).catch(restore);
-            return;
-        }
-        getNovelByPage(keyWord, currentPage, currentPage + g_settings.novelPageCount).then(async function (list) {
-            if (location.href !== startUrl) throw new Error('Page changed');
-            const stats = { pageRange };
-            await rearrangeNovel(sortNovel(list, false, stats), list.length, true);
-            const ul = activeGrid;
-            hideLoading();
-            SortControls.showNovelCancel(ul, stats);
-            changePageSelector();
-            listnerToKeyBoard();
-        }).catch(restore);
+        sortNovelBatches({ kind: 'search' }, currentPage, false, keyWord).catch(restore);
     }
 
     if (callback && callback.filterOnly) filterOnly(makePageExclusion(g_settings, true));
@@ -6896,7 +6343,7 @@ let BookmarkCountBadge = (function () {
             anchor.css('position', 'relative');
             iLog.i('Bookmark count badge: no positioned ancestor, set position: relative on page type ' + g_pageType + '.');
         }
-        // 内层结构与样式与排序路径 clearAndUpdateWorks 生成的徽章一致，两者视觉上不可区分。
+        // 内层结构与样式与排序路径 renderArtworkCards 生成的徽章一致，两者视觉上不可区分。
         anchor.append('<div class="pp-bc-badge" style="position: absolute; left: 0; bottom: 0; z-index: 1; pointer-events: none;">' +
             '<div style="margin-bottom: 6px; margin-left: 2px;"><div style="color: rgb(7, 95, 166);font-weight: bold;font-size: 13px;line-height: 1;padding: 3px 6px;border-radius: 3px;background: rgb(204, 236, 255);">❤️' +
             count + '</div></div></div>');
@@ -7258,12 +6705,12 @@ function groupingEnabled(content, page) {
     catch (err) { return false; }
 }
 
-function groupNeedsCounts(profile, order) {
+function batchNeedsCounts(profile, order) {
     return order !== -1 || profile.favFilter > 0 || profile.favMax > 0;
 }
 
 // 按原始页与年龄条件共享列表，失败后可重试。按作品 ID 去重，保留已补充的数值。
-function bookmarkGroupSource(fetchPage, ownBookmarks) {
+function batchSource(fetchPage, ownBookmarks) {
     const pages = new Map();
     const records = new Map();
     async function load(first, count, mode, progress, task) {
@@ -7321,7 +6768,7 @@ function bookmarkGroupSource(fetchPage, ownBookmarks) {
     return { load, select, records };
 }
 
-async function loadGroupDetails(rows, fetchDetail, concurrency, progress, order, task, cache) {
+async function loadBatchDetails(rows, fetchDetail, concurrency, progress, order, task, cache) {
     const metric = ['bookmarkCount', 'likeCount', 'viewCount'][order] || 'bookmarkCount';
     const history = cache && !task.force && metric === 'bookmarkCount' ? cache.read() : null;
     const { favFilter, favMax } = task.target.profile;
@@ -7351,6 +6798,7 @@ async function loadGroupDetails(rows, fetchDetail, concurrency, progress, order,
         await task.checkpoint('detail');
         const limit = task.background ? Math.min(4, concurrency()) : concurrency();
         const batch = missing.slice(i, i + limit);
+        let unavailable = 0;
         let failure;
         await Promise.all(batch.map(async work => {
             try {
@@ -7366,12 +6814,16 @@ async function loadGroupDetails(rows, fetchDetail, concurrency, progress, order,
                 work.ppFetchedAt = Date.now();
                 completed++;
             } catch (err) {
-                failure = err;
+                work.bookmarkCountUnavailable = true;
+                unavailable++;
+                if (!failure || err.status === 429) failure = err;
             }
         }));
         i += batch.length;
         progress(completed, rows.length, 'detail');
-        if (failure) throw failure;
+        // 普通排序沿用问号标记单件缺失。整批不可用、限流或后台预取失败时保留当前列表。
+        if (failure && (task.split || task.background || failure.status === 429 ||
+            (unavailable === batch.length && (!completed || i < missing.length)))) throw failure;
         if (task.background === 'manual') task.background = true;
     }
     return missing.length;
@@ -7457,20 +6909,20 @@ function groupButton(text, action) {
 }
 
 // 分组只读自己的页范围。年龄作为分组筛选时只改请求，避免刷新另一组。
-function groupListUrl(url, mode) {
+function batchListUrl(url, mode) {
     const target = new URL(url, location.origin);
     target.searchParams.set('mode', mode);
     return target.href;
 }
 
-function groupLookup(content, src, fetchSearch, pageUrl) {
+function batchLookup(content, src, fetchSearch, currentUrl) {
     const novel = content === 'novel';
     const size = worksPerPage(content, src.kind === 'search' ? 'Search' : 'Member');
     let profileIds;
-    return async function fetchGroupPage(page, mode, task) {
-        if (location.href !== pageUrl) throw new Error('Page changed');
+    return async function fetchBatchPage(page, mode, task = {}) {
+        if (location.href !== currentUrl()) throw new Error('Page changed');
         if (src.kind === 'search') {
-            const json = await fetchPixivListJson(groupListUrl(fetchSearch(page), mode), task.background);
+            const json = await fetchPixivListJson(batchListUrl(fetchSearch(page), mode), task.background);
             const list = novel ? json.body.novel : json.body.illustManga || json.body.manga || json.body.illust;
             if (!Array.isArray(list?.data)) throw new Error('Invalid search list');
             const pageRange = searchPageRange(content, page, list);
@@ -7489,7 +6941,7 @@ function groupLookup(content, src, fetchSearch, pageUrl) {
                     task.profileIds = ids;
                     task.commitProfile = () => { profileIds = ids; };
                 } else profileIds = ids;
-                await task.checkpoint('list');
+                if (task.checkpoint) await task.checkpoint('list');
             }
             const pageRange = listPageRange(page, ids.length, size);
             const batch = ids.slice(offset, offset + size);
@@ -7500,7 +6952,7 @@ function groupLookup(content, src, fetchSearch, pageUrl) {
                 params.set('work_category','illustManga');
                 params.set('is_first_page','0');
             }
-            if (location.href !== pageUrl) throw new Error('Page changed');
+            if (location.href !== currentUrl()) throw new Error('Page changed');
             const { body } = await fetchPixivListJson(root + '/profile/' + (novel ? 'novels' : 'illusts') + '?' + params, task.background);
             if (!body.works) throw new Error('Invalid profile list');
             return { rows: batch.map(id => body.works[id]).filter(Boolean), end: offset + size >= ids.length, pageRange };
@@ -7557,8 +7009,11 @@ function installGroupStyle() {
     const style = document.createElement('style');
     style.id = 'pp-group-style';
     style.textContent = [
-        '#pp-bookmark-groups{box-sizing:border-box;min-width:0;width:100%;color:var(--charcoal-text1)}',
-        '.pp-bookmark-group{scroll-margin-top:90px;margin:0 auto 28px;min-width:0}',
+        '#pp-bookmark-groups,#pp-sort-batches{box-sizing:border-box;min-width:0;width:100%;color:var(--charcoal-text1)}',
+        '.pp-bookmark-group,.pp-sort-list{scroll-margin-top:90px;margin:0 auto 28px;min-width:0}',
+        '.pp-batch-nav{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:16px}',
+        '.pp-sort-list .pp-group-controls .pp-sort-metric{height:40px;padding:0 20px;color:var(--charcoal-text5);border:0;border-radius:4px}',
+        '.pp-sort-metric[aria-pressed=true]{box-shadow:inset 0 -3px 0 currentColor}',
         '.pp-bookmark-group+.pp-bookmark-group{border-top:2px solid var(--charcoal-text3);padding-top:22px}',
         '.pp-bookmark-group h3{font-size:19px;line-height:1.4;margin:0 0 12px;color:var(--charcoal-text1)}',
         '.pp-group-controls{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;color:var(--charcoal-text1);margin-bottom:12px}',
@@ -7583,16 +7038,17 @@ function installGroupStyle() {
     document.head.appendChild(style);
 }
 
-// 两套面板按组提交。仅在新卡片准备好后替换当前组，另一组的 DOM 和输入均保留。
-async function mountBookmarkGroups(options) {
+// 普通排序使用一个面板，收藏分组使用两个。每个面板只在整批卡片准备好后替换自己的结果。
+async function mountSortBatches(options) {
     const { content, grid, source, render, startPage, prepare } = options;
     const page = getSortProfilePage(content);
     const labels = groupLabels();
     const T = Texts[g_language];
     installGroupStyle();
-    const url = location.href;
+    const split = !!g_settings.bookmarkGroups;
+    let url = location.href;
     const host = document.createElement('div');
-    host.id = 'pp-bookmark-groups';
+    host.id = split ? 'pp-bookmark-groups' : 'pp-sort-batches';
     const panels = [];
     const pendingBookmarks = new Set();
     const away = document.createElement('input');
@@ -7606,10 +7062,12 @@ async function mountBookmarkGroups(options) {
     const owner = groupAccount();
     const initialMode = new URL(url).searchParams.get('mode') || 'all';
     const base = readSortProfile(content, page);
+    const pageKey = content === 'illust' ? 'pageCount' : 'novelPageCount';
+    if (!Number.isSafeInteger(base[pageKey]) || base[pageKey] < 1) base[pageKey] = 3;
     let mounted = false;
     const current = () => location.href === url && grid.isConnected && (!mounted || host.isConnected) && owner === groupAccount();
     // 分组开关属于整页。重建任一面板时也要保留尚未提交的选择。
-    let grouped = true;
+    let grouped = split;
     function setGrouping(checked) {
         grouped = checked;
         $(host).find('[data-pp-control="pp-toggle-groups"]').prop('checked', checked).trigger('pp-sync-groups');
@@ -7621,16 +7079,21 @@ async function mountBookmarkGroups(options) {
         location.reload();
     }
     function panel(saved) {
-        const preferences = bookmarkGroupProfile(content, page, saved, base);
+        const preferences = split ? bookmarkGroupProfile(content, page, saved, base) : {
+            profile: base,
+            order: content === 'illust' ? g_settings.resumeSortType || 0 : 0,
+            pageKey,
+        };
         const root = document.createElement('div');
-        root.className = 'pp-bookmark-group';
-        root.dataset.group = saved ? 'saved' : 'new';
+        root.className = split ? 'pp-bookmark-group' : 'pp-sort-list';
+        if (split) root.dataset.group = saved ? 'saved' : 'new';
         root.classList.add('mx-auto', '[width:calc(var(--columns)*80px+(var(--columns)-1)*24px)]', 'box-border');
         const heading = document.createElement('h3');
         heading.tabIndex = -1;
         heading.textContent = saved ? labels.saved : labels.unsaved;
         const controls = document.createElement('div');
         controls.className = 'pp-group-controls';
+        if (!split) controls.id = content === 'illust' ? 'sortTypeButtons' : 'pp-novel-sort-actions';
         const contentGrid = grid.cloneNode(false);
         contentGrid.removeAttribute('id');
         contentGrid.style.removeProperty('display');
@@ -7661,7 +7124,11 @@ async function mountBookmarkGroups(options) {
         preloadBar.append(toggleLabel);
         if (!saved) preloadBar.append(awayLabel);
         preloadBar.append(meter, status, retry, cacheInfo, refresh);
-        root.append(heading, controls, preloadBar, notice, contentGrid);
+        const footer = document.createElement('div');
+        footer.className = 'pp-batch-nav';
+        if (split) root.append(heading);
+        root.append(controls, preloadBar, notice, contentGrid);
+        if (!split) root.append(footer);
         host.appendChild(root);
         let state = { profile: preferences.profile, order: preferences.order, first: startPage, mode: initialMode };
         let running = false;
@@ -7693,7 +7160,7 @@ async function mountBookmarkGroups(options) {
         }
         function createTask(target, background, force = false) {
             let nextSend = 0;
-            const task = { target, background, force, started: Date.now(), oldest: Infinity, cached: 0, report, checkpoint };
+            const task = { target, background, force, split, started: Date.now(), oldest: Infinity, cached: 0, report, checkpoint };
             function valid() {
                 return current() && !stale && (!task.background || prepared === task);
             }
@@ -7753,7 +7220,7 @@ async function mountBookmarkGroups(options) {
             const count = target.profile[preferences.pageKey];
             const list = await source.load(target.first, count, target.mode, task.report, task);
             await task.checkpoint();
-            const selected = source.select(list.works, saved);
+            const selected = split ? source.select(list.works, saved) : list.works;
             const result = await prepare(selected, target.profile, target.order, task.report, task);
             return { list, selected, result };
         }
@@ -7777,32 +7244,50 @@ async function mountBookmarkGroups(options) {
                 status.textContent = error.status === 429 ? labels.limited : '';
             });
         }
+        function navigation(next, list) {
+            const buttons = document.createDocumentFragment();
+            for (const step of [-1, 1]) {
+                const btn = groupButton(step < 0 ? labels.prev : labels.next, () => {
+                    if (running || (dirty && !window.confirm(labels.discard))) return;
+                    const count = state.profile[preferences.pageKey];
+                    run({ ...state, first: Math.max(1, state.first + step * count) });
+                });
+                btn.classList.add(step < 0 ? 'pp-prevPage' : 'pp-nextPage');
+                btn.disabled = step < 0 ? next.first <= 1 : list.end;
+                buttons.append(btn);
+            }
+            const range = document.createElement('span');
+            range.textContent = next.first + '–' + list.last;
+            range.title = T.sort_barPageCount;
+            buttons.append(range);
+            return buttons;
+        }
         function buildControls(next, stats, list) {
             const toolbar = $('<div class="pp-group-controls"></div>');
             const line = toolbar.get(0);
             const orderLabels = [labels.original, content === 'novel' ? labels.bookmarks : T.sort_sortByBookmark,
                 T.sort_sortByLike, T.sort_sortByView];
-            for (const order of (content === 'novel' ? [-1, 0] : [-1, 0, 1, 2])) {
+            const orders = content === 'novel' ? [-1, 0] : [-1, 0, 1, 2];
+            for (const order of orders) {
+                if (!split && (order === -1 || content === 'novel')) continue;
                 const btn = groupButton(orderLabels[order+1], () => {
                     if (order === state.order || (dirty && !window.confirm(labels.discard))) return;
                     run({ ...state, order });
                 });
                 btn.setAttribute('aria-pressed', String(next.order === order));
+                if (!split) {
+                    btn.classList.add('pp-sort-metric');
+                    btn.style.backgroundColor = ['#837ec8', '#c87ead', '#82c87e'][order];
+                }
                 line.appendChild(btn);
             }
-            const count = next.profile[preferences.pageKey];
-            for (const step of [-1, 1]) {
-                const btn = groupButton(step < 0 ? labels.prev : labels.next, () => {
-                    if (dirty && !window.confirm(labels.discard)) return;
-                    run({ ...state, first: Math.max(1, state.first + step * count) });
-                });
-                btn.disabled = step < 0 ? next.first <= 1 : list.end;
-                line.appendChild(btn);
+            if (!split) toolbar.append(SortControls.cancelButton(content, page));
+            line.append(navigation(next, list));
+            if (!split) {
+                stats.pageRange = list.pageRange;
+                toolbar.append(SortControls.batchBar(content, page, stats, toolbar, null, value => { dirty = value; }));
+                return line;
             }
-            const range = document.createElement('span');
-            range.textContent = next.first + '–' + list.last;
-            range.title = T.sort_barPageCount;
-            line.appendChild(range);
             const binding = {
                 pageRange: list.pageRange,
                 name: root.dataset.group, profile: next.profile, mode: next.mode, grouped, setGrouping, ungroup,
@@ -7812,7 +7297,7 @@ async function mountBookmarkGroups(options) {
                     run({ ...state, mode, first, profile: preferences.edit(state.profile, values) });
                 },
             };
-            toolbar.append(SortControls.groupBar(content, page, stats, toolbar, binding));
+            toolbar.append(SortControls.batchBar(content, page, stats, toolbar, binding));
             return line;
         }
         async function run(next, initial = false, force = false) {
@@ -7847,9 +7332,27 @@ async function mountBookmarkGroups(options) {
                 }
                 if (stale || !current()) return;
                 const { list, selected, result } = batch;
+                const moved = !split && state.first !== next.first;
+                if (moved) {
+                    const target = new URL(url);
+                    target.searchParams.set('p', String(next.first));
+                    result.stats.url = target.href;
+                }
                 const line = buildControls(next, result.stats, list);
+                if (moved) {
+                    // 同页翻批只更新起始页，避免站内导航监听器将当前任务当作旧页面清理。
+                    history.replaceState(history.state, '', result.stats.url);
+                    url = initialUrl = location.href;
+                    options.changeUrl(url);
+                }
                 list.commit();
-                heading.textContent = labels[saved ? 'saved' : 'unsaved'] + '  ' + result.rows.length + ' / ' + selected.length;
+                if (split) {
+                    heading.textContent = labels[saved ? 'saved' : 'unsaved'] + '  ' + result.rows.length + ' / ' + selected.length;
+                } else {
+                    footer.replaceChildren(navigation(next, list));
+                    const fixed = document.getElementById('pp-nextPage-fixed');
+                    if (fixed) fixed.disabled = list.end;
+                }
                 if (!initial || !dirty) {
                     controls.replaceChildren(...line.childNodes);
                     dirty = false;
@@ -7859,7 +7362,8 @@ async function mountBookmarkGroups(options) {
                     if (previous) previous.textContent = line.querySelector(selector).textContent;
                 }
                 contentGrid.replaceChildren(cards);
-                notice.textContent = result.rows.length ? '' : labels.empty;
+                const empty = split ? labels.empty : T.sort_noWork.replace('%1', selected.length);
+                notice.textContent = result.rows.length ? '' : empty;
                 if (unshown.size) {
                     for (const work of result.rows) unshown.delete(work);
                     const hidden = Array.from(unshown).pop();
@@ -7877,12 +7381,14 @@ async function mountBookmarkGroups(options) {
                     stop();
                     status.textContent = labels.end;
                 }
-                if (!initial) preferences.save(state.profile, state.order);
+                if (split && !initial) preferences.save(state.profile, state.order);
+                if (moved && root.getBoundingClientRect().top < 0) root.scrollIntoView({ block: 'start' });
                 if (mounted && options.bind) options.bind(contentGrid, beginChange);
-                iLog.i('Bookmark group ' + root.dataset.group + ': ' + result.rows.length + '/' + selected.length + ', details ' + result.details + '.');
+                const name = split ? 'Bookmark group ' + root.dataset.group : 'Sorted batch ' + next.first + '–' + list.last;
+                iLog.i(name + ': ' + result.rows.length + '/' + selected.length + ', details ' + result.details + '.');
             } catch (err) {
                 if (stale || !current()) return;
-                iLog.w('Bookmark group failed: ' + err);
+                iLog.w('Sort batch failed: ' + err);
                 if (!mounted) throw err;
                 stop();
                 notice.replaceChildren(groupButton(labels.retry, () => {
@@ -7914,7 +7420,8 @@ async function mountBookmarkGroups(options) {
             else run(state, true);
         } };
     }
-    panels.push(panel(false), panel(true));
+    panels.push(panel(false));
+    if (split) panels.push(panel(true));
     try {
         await panels[0].run();
     } catch (error) {
@@ -7924,20 +7431,30 @@ async function mountBookmarkGroups(options) {
         options.ready?.();
         showSortFailure(grid, error, () => {
             if (!current()) return;
-            mountBookmarkGroups(options).catch(err => iLog.w('Group retry failed: ' + err));
+            mountSortBatches(options).catch(err => iLog.w('Group retry failed: ' + err));
         });
         return;
     }
     if (!current()) throw new Error('Group page or account changed');
     grid.before(host);
-    mountGroupJumps(host, labels);
+    if (split) mountGroupJumps(host, labels);
     const pager = options.pager && $(options.pager);
     const nextPage = $('#pp-nextPage-fixed');
-    nextPage.hide();
+    if (split) nextPage.hide();
+    else {
+        $(document).off('keydown.ppBatch').on('keydown.ppBatch', event => {
+            if (!current() || g_settings.pageByKey != 1 || event.isDefaultPrevented() || event.altKey ||
+                event.ctrlKey || event.metaKey || event.shiftKey || event.target.isContentEditable ||
+                $(event.target).closest('input,textarea,select,[contenteditable]').length) return;
+            if (event.key === 'ArrowRight') host.querySelector('.pp-nextPage')?.click();
+            if (event.key === 'ArrowLeft') host.querySelector('.pp-prevPage')?.click();
+        });
+    }
     host.addEventListener('pp-groups-close', () => {
         activePanel?.stop();
         pager?.show();
-        nextPage.show();
+        $(document).off('keydown.ppBatch');
+        nextPage.prop('disabled', false).show();
         grid.style.removeProperty('display');
         host.remove();
         document.getElementById('pp-group-jumps')?.remove();
@@ -7952,7 +7469,9 @@ async function mountBookmarkGroups(options) {
                 const latest = source.records.get(id);
                 latest.bookmarkData = bookmark ? { id: bookmark } : null;
                 latest.ppBookmarkChanged = true;
-                for (const panel of panels) panel.refresh(latest);
+                if (split) {
+                    for (const panel of panels) panel.refresh(latest);
+                }
             },
             complete() { pendingBookmarks.delete(id); },
         };
@@ -7963,7 +7482,7 @@ async function mountBookmarkGroups(options) {
     $('#pp-loading').remove();
     if (options.bind) options.bind(host.querySelector('.pp-group-grid'), beginChange);
     if (options.ready) options.ready();
-    await panels[1].run();
+    if (split) await panels[1].run();
     initialized = true;
     activePanel?.wake();
     return panels;
@@ -8289,7 +7808,7 @@ let SortControls = (function () {
 
     // 以 jQuery 逐个创建元素，取值一律经 val、prop、text、attr 写入，不拼接 HTML 字符串，
     // 因为标签与用户 ID 来自用户输入，拼接会带来注入风险。各项的初始值与设置面板一致。
-    function buildStartBar(content, page, sorted, sortedActions, binding) {
+    function buildStartBar(content, page, sorted, sortedActions, binding, onDraftChange) {
         ensurePlaceholderStyle();
         let T = Texts[g_language];
         let novel = content === 'novel';
@@ -8478,7 +7997,7 @@ let SortControls = (function () {
         grouping.on('pp-sync-groups', refreshDraft);
         filters.append(labeled(labels.enable, labels.enable, grouping, true));
 
-        const href = location.href;
+        const href = sorted?.url || location.href;
         const selected = binding ? binding.mode : new URL(href).searchParams.get('mode');
         const initialMode = selected === 'safe' || selected === 'r18' ? selected : 'all';
         let mode = initialMode;
@@ -8501,6 +8020,7 @@ let SortControls = (function () {
         function refreshDraft() {
             favMax.get(0).setCustomValidity('');
             const edited = baseline !== snapshot() || mode !== initialMode || (!!sorted && pageChanged());
+            if (onDraftChange && bar.get(0).isConnected) onDraftChange(edited || grouped());
             if (binding) {
                 if (bar.get(0).isConnected) binding.changed(edited);
                 applyButton.attr('title', grouped() ? copy.groupHint : labels.disable);
@@ -8679,29 +8199,11 @@ let SortControls = (function () {
         loading.append($('<div id="pp-stop-sort-box" style="margin-top: 12px;"></div>').append(button, note));
     }
 
-    // 插画漫画的排序方式按钮创建之后调用，在其右侧追加取消排序。
-    function appendCancel(sortDiv, stats) {
-        let page = getSortProfilePage('illust');
-        let button = makeButton('pp-cancel-sort', Texts[g_language].sort_cancel, STOP_COLOR, hintText('sort_disableHint', 'illust', page))
-            .css('margin-left', '10px');
-        button.click(function () {
-            saveAndReload(button, 'illust', { Enable: false }, page);
-        });
-        $(sortDiv).css({ flexWrap: 'wrap', rowGap: '10px' }).append(button);
-        $(sortDiv).append(buildStartBar('illust', page, stats, $(sortDiv)));
-    }
-
-    // 小说重建完成之后调用。小说页没有排序方式按钮，在列表之前单独放置取消排序。
-    function showNovelCancel(ul, stats) {
-        $('#pp-novel-sort-actions').remove();
-        let page = getSortProfilePage('novel');
-        let button = makeButton('pp-cancel-sort', Texts[g_language].sort_cancel, STOP_COLOR, hintText('sort_disableHint', 'novel', page));
-        button.click(function () {
-            saveAndReload(button, 'novel', { Enable: false }, page);
-        });
-        const actions = $('<div id="pp-novel-sort-actions" class="mx-auto [width:calc(var(--columns)*80px+(var(--columns)-1)*24px)] box-border" style="display:flex;flex-wrap:wrap;row-gap:10px;margin-bottom:10px;"></div>');
-        $(ul).before(actions.append(button));
-        actions.append(buildStartBar('novel', page, stats, actions));
+    function cancelButton(content, page) {
+        const button = makeButton('pp-cancel-sort', Texts[g_language].sort_cancel, STOP_COLOR,
+            hintText('sort_disableHint', content, page));
+        button.click(() => saveAndReload(button, content, { Enable: false }, page));
+        return button;
     }
 
     // Load 确认页面就绪后调用。页面支持排序而所属分组关闭了「启用排序」时，在作品网格之前显示开始排序栏。
@@ -8757,7 +8259,7 @@ let SortControls = (function () {
     function reset() {
         removeStartBar();
         $('#pp-stop-sort-box').remove();
-        document.getElementById('pp-bookmark-groups')?.dispatchEvent(new Event('pp-groups-close'));
+        document.querySelector('#pp-bookmark-groups,#pp-sort-batches')?.dispatchEvent(new Event('pp-groups-close'));
         $('#pp-novel-sort-actions').remove();
         $('#sortTypeButtons').remove();
         $('#pp-cancel-sort').remove();
@@ -8775,10 +8277,9 @@ let SortControls = (function () {
     }
 
     return {
-        groupBar: buildStartBar,
+        batchBar: buildStartBar,
+        cancelButton,
         attachStop: guarded('attachStop', attachStop),
-        appendCancel: guarded('appendCancel', appendCancel),
-        showNovelCancel: guarded('showNovelCancel', showNovelCancel),
         start: guarded('start', start),
         reset: guarded('reset', reset),
     };
@@ -9190,18 +8691,10 @@ function Load() {
         toolBar.appendChild(newListItem);
 
         $(newButton).click(function () {
-            let nextPageHref = null;
-
             if (document.getElementById('pp-bookmark-groups')) return;
-            // Try to reuse .pp-nextPage, otherwise fallback to Pixiv native paginator's last link (>)
-            let nextPageAnchor = $('.pp-nextPage');
-            if (nextPageAnchor.length > 0) {
-                if (nextPageAnchor.is('[hidden]')) return;
-                nextPageHref = nextPageAnchor.attr('href');
-            } else {
-                nextPageHref = [...document.querySelectorAll("nav")].find(nav => [...nav.children].filter(el => el.tagName === "A").every(el => /\?p=\d+$/.test(el.href)))?.lastElementChild?.href ?? null;
-            }
-
+            const next = document.querySelector('#pp-sort-batches .pp-nextPage');
+            if (next) return next.click();
+            const nextPageHref = [...document.querySelectorAll("nav")].find(nav => [...nav.children].filter(el => el.tagName === "A").every(el => /\?p=\d+$/.test(el.href)))?.lastElementChild?.href ?? null;
             // Open the next page if available
             if (nextPageHref != null) {
                 location.href = nextPageHref;
@@ -9273,7 +8766,7 @@ function Load() {
                     // 排序完成后的回调不得再次调用 PixivPreview，否则事件会被重复绑定。
                     let previewStarted = false;
                     let startPreview = function () {
-                        if (!g_settings.bookmarkGroups && g_settings.enablePreview && !previewStarted) {
+                        if (!document.getElementById('pp-sort-batches') && !g_settings.bookmarkGroups && g_settings.enablePreview && !previewStarted) {
                             previewStarted = true;
                             PixivPreview();
                         }
